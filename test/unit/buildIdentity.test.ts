@@ -62,12 +62,6 @@ describe('resolveBuildKind', () => {
         expect(resolveBuildKind(upstreamCi)).toEqual({ kind: 'official', host: null });
     });
 
-    it("treats this repository's own builds as official too, local or CI", () => {
-        // 本仓库（Android 移植版）：origin 指向本仓库的本地签名打包，repo 由 resolveBuildRepo 解析后传入。
-        expect(resolveBuildKind({}, 'mint041017-tech/folia-android')).toEqual({ kind: 'official', host: null });
-        expect(resolveBuildKind({ GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'mint041017-tech/folia-android' }, 'mint041017-tech/folia-android')).toEqual({ kind: 'official', host: null });
-    });
-
     it('treats the documented deployments as self-hosted, including official Docker images', () => {
         expect(resolveBuildKind({ ...upstreamCi, APP_RELEASE_CHANNEL: 'docker' })).toEqual({ kind: 'self-hosted', host: 'docker' });
         expect(resolveBuildKind({ APP_RELEASE_CHANNEL: 'docker' })).toEqual({ kind: 'self-hosted', host: 'docker' });
@@ -80,7 +74,8 @@ describe('resolveBuildKind', () => {
         expect(resolveBuildKind({ GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'someone/folia-major' }).kind).toBe('unofficial');
         expect(resolveBuildKind({ GITHUB_REPOSITORY: 'chthollyphile/folia-major' }).kind).toBe('unofficial');
         expect(resolveBuildKind({ FOLIA_BUILD_REPO: 'chthollyphile/folia-major' }).kind).toBe('unofficial');
-        expect(resolveBuildKind({}, 'someone/folia-fork').kind).toBe('unofficial');
+        // 本仓库（Android 移植版）的分发构建也是非官方：问题反馈应该到本仓库，不是上游。
+        expect(resolveBuildKind({}, 'mint041017-tech/folia-android').kind).toBe('unofficial');
         expect(resolveBuildKind({}).kind).toBe('unofficial');
     });
 });
