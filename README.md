@@ -41,6 +41,31 @@ Folia是一个以全屏沉浸式歌词播放为核心的在线音乐播放器，
 > [!TIP]
 > - **GitHub**：[Latest Release](https://github.com/mint041017-tech/folia-android/releases)
 
+## 本版本的特性
+
+相对移植基础版（whycfawa/folia-android 0.8.2-android.522），本版本的主要变化：
+
+**平台升级**
+
+- Capacitor 6 → 9：AGP 9.4 / Gradle 9.8 / compileSdk 37，最低支持 Android 8.0（minSdk 26）
+
+**性能优化**
+
+- 正式包体积 20.3 MB → 13.3 MB：R8 代码收缩 + 资源压缩，保留 Vulkan 渲染与 JS 桥的反射入口
+- 启动日志清零、Service Worker 就绪 3.8 s → 1.7 s、全屏歌词帧抖动占比 0.03%
+- 在线音乐首段字节预缓冲：切歌时先取 256 KB 到本地，起播不等远端首包
+- 媒体通知封面解码限制到 512 px + LRU 缓存；歌词舞台数据按行缓存序列化，减少跨桥开销
+- Vulkan 管线不可用（部分 Adreno 机型）时安全回退，不再触发原生崩溃
+
+**体验**
+
+- 启动过渡动画：应用打开到页面就绪之间有一段平滑的入场过渡，不再白屏硬切
+
+**分发**
+
+- 正式包使用独立 keystore 签名（30 年有效期），后续版本可覆盖安装
+- 版本号与提交哈希写入帮助页「版本」信息，构建来源带「非官方构建」标记，问题反馈请到本仓库
+
 ## 展示
 
 ![visualizer](./img/visualizer.png)

@@ -11,8 +11,8 @@ Lyrics Reimagined // 辞曲新境
 
 [简体中文](README.md) | English
 
-[![GitHub release](https://img.shields.io/github/v/release/chthollyphile/folia-major?label=release)](https://github.com/mint041017-tech/folia-android/releases)
-[![GitHub stars](https://img.shields.io/github/stars/chthollyphile/folia-major?style=social)](https://github.com/mint041017-tech/folia-android/stargazers)
+[![GitHub release](https://img.shields.io/github/v/release/mint041017-tech/folia-android?label=release)](https://github.com/mint041017-tech/folia-android/releases)
+[![GitHub stars](https://img.shields.io/github/stars/mint041017-tech/folia-android?style=social)](https://github.com/mint041017-tech/folia-android/stargazers)
 [![All Contributors](https://img.shields.io/badge/all_contributors-35-orange.svg?style=flat-square)](CONTRIBUTORS.md)
 
 [User Guide](https://folia-site.cielaniska.top/guide/)
@@ -36,6 +36,31 @@ Folia is an online music player built around full-screen, immersive lyrics. It s
 
 > [!TIP]
 > - **GitHub**: [Latest Release](https://github.com/mint041017-tech/folia-android/releases)
+
+## What's new in this fork
+
+Compared to the port base (whycfawa/folia-android 0.8.2-android.522):
+
+**Platform upgrades**
+
+- Capacitor 6 → 9: AGP 9.4 / Gradle 9.8 / compileSdk 37; minimum Android 8.0 (minSdk 26)
+
+**Performance**
+
+- Release APK 20.3 MB → 13.3 MB via R8 shrinking + resource shrinking, with keep rules preserving the Vulkan renderer and the JS bridge
+- Startup logging silenced, Service Worker ready 3.8 s → 1.7 s, full-screen lyrics jank ratio 0.03%
+- First-bytes pre-buffering for online music: 256 KB is fetched ahead of playback, so songs start without waiting on the remote first packet
+- Media-notification artwork decoded at up to 512 px with an LRU cache; lyric stage data serialized per line to cut bridge overhead
+- Safe fallback when the Vulkan pipeline is unavailable (some Adreno devices) instead of a native crash
+
+**Experience**
+
+- Startup transition: a smooth entrance between app open and first page, replacing the hard white-screen cut
+
+**Distribution**
+
+- Release builds are signed with this fork's own keystore (30-year validity); later versions install over the old one
+- Version and commit hash are shown on the in-app help page; builds carry an "Unofficial build" tag — please report issues to this repository
 
 ## Showcase
 
