@@ -1,14 +1,15 @@
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
 
 buildscript {
-    
+
     repositories {
         google()
         mavenCentral()
     }
     dependencies {
-        classpath 'com.android.tools.build:gradle:8.13.0'
-        classpath 'com.google.gms:google-services:4.4.4'
+        // AGP 9.4.1 是 Capacitor 9.1.0（core 与各官方插件）要求的版本；它需要 Gradle 9.8.2 + JDK 21。
+        classpath 'com.android.tools.build:gradle:9.4.1'
+        classpath 'com.google.gms:google-services:4.5.0'
 
         // NOTE: Do not place your application dependencies here; they belong
         // in the individual module build.gradle files
@@ -24,6 +25,15 @@ allprojects {
     }
 }
 
-task clean(type: Delete) {
-    delete rootProject.buildDir
+tasks.register('clean', Delete) {
+    delete rootProject.layout.buildDirectory
+}
+
+// 生成 gradle/gradle-daemon-jvm.properties 的任务（`./gradlew updateDaemonJvm`）。
+// 只声明「守护进程要 Java 21」，不写任何平台的下载地址：本工程不用「自动下载 JDK」，
+// 用本机已装的 JDK 21（由 gradle.properties 的 fromEnv / Gradle 自动探测找到）。
+// 平台列表清空后，任务才不会要求先配置工具链下载仓库。
+tasks.named('updateDaemonJvm') {
+    languageVersion = JavaLanguageVersion.of(21)
+    toolchainPlatforms = []
 }

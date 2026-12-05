@@ -116,6 +116,25 @@ final class LocalAudioServer {
     private final Map<String, Map<String, String>> remoteAudioHeaders = new LinkedHashMap<>();
     /** 哪些 token 来自洛雪脚本（要过限速、算在音频流上限里）。 */
     private final java.util.Set<String> scriptedTokens = new java.util.HashSet<>();
+    /**
+     * 首段字节预缓冲（按 token 存）。URL 预取解决的是「解析要等」，字节预缓冲解决的是「起播要等」：
+     * 没有它，<audio> 的第一次 Range 请求要现场向 CDN 走一个完整的连接 + 首字节往返，
+     * 切歌时的起播延迟就是这段。注册时异步取首 {@link #PREWARM_BYTES} 字节放进内存，
+     * 第一次请求命中后直接回，后续字节照旧边转发边读。失败静默：预热只是加速，不是数据来源。
+     */
+    private final Map<String, PrewarmedHead> prewarmedBytes = new LinkedHashMap<>();
+    /** 预缓冲条目：首段字节 + 上游报的整首长度（Content-Range 的 total；未知为 -1）。 */
+    private static final class PrewarmedHead {
+        final byte[] bytes;
+        final long totalLength;
+        PrewarmedHead(byte[] bytes, long totalLength) {
+            this.bytes = bytes;
+            this.totalLength = totalLength;
+        }
+    }
+    private static final int PREWARM_BYTES = 256 * 1024;
+    /** 预缓冲条目上限：8 × 256KB = 2MB，LRU 逐出（LinkedHashMap 按 token 复用，见 {@link #touchPrewarmed}）。 */
+    private static final int PREWARM_MAX_ENTRIES = 8;
     private ServerSocket serverSocket;
     private int port;
 
@@ -200,9 +219,74 @@ final class LocalAudioServer {
                 remoteAudioUrls.remove(oldest);
                 remoteAudioHeaders.remove(oldest);
                 scriptedTokens.remove(oldest);
+                synchronized (prewarmedBytes) { prewarmedBytes.remove(oldest); }
             }
         }
+        // 洛雪那一路有自己的限速与额度体系（LxLimits），预热会绕开它的记账，不碰；
+        // 普通远端流在这里异步预热首段，注册调用不等它。
+        if (!scripted) prewarmRemoteAudio(token, value);
         return "http://127.0.0.1:" + localPort + REMOTE_AUDIO_PATH_PREFIX + token;
+    }
+
+    /** LRU 复用预缓冲条目并保持上限。 */
+    private void touchPrewarmed(String token, PrewarmedHead head) {
+        synchronized (prewarmedBytes) {
+            prewarmedBytes.remove(token);
+            prewarmedBytes.put(token, head);
+            while (prewarmedBytes.size() > PREWARM_MAX_ENTRIES) {
+                String oldest = prewarmedBytes.keySet().iterator().next();
+                prewarmedBytes.remove(oldest);
+            }
+        }
+    }
+
+    /**
+     * 异步取首 {@link #PREWARM_BYTES} 字节。只做加速，任何失败都静默放弃——
+     * 播放请求照旧走转发路径，行为与没有预热时完全一致。
+     */
+    private void prewarmRemoteAudio(String token, String value) {
+        executor.execute(() -> {
+            try {
+                Map<String, String> extra = remoteAudioHeaders.get(token);
+                Request.Builder request = new Request.Builder().url(value)
+                    .header("Range", "bytes=0-" + (PREWARM_BYTES - 1));
+                // 与 streamRemoteAudio 同一套头规则：默认 UA/Referer 只补空缺，注册时带来的头最后写、同名以它为准。
+                if (!hasHeader(extra, "user-agent")) request.header("User-Agent", REMOTE_AUDIO_USER_AGENT);
+                if (!hasHeader(extra, "referer")) request.header("Referer", remoteAudioReferer(value));
+                if (extra != null) {
+                    for (Map.Entry<String, String> entry : extra.entrySet()) {
+                        if (entry.getValue() == null || entry.getValue().isEmpty()) continue;
+                        request.header(entry.getKey(), entry.getValue());
+                    }
+                }
+                try (Response response = remoteAudioClient.newCall(request.build()).execute()) {
+                    ResponseBody body = response.body();
+                    if (!response.isSuccessful() || body == null) return;
+                    // 200 也接受：有些 CDN 不认 Range，整段从 0 开始给，读满 PREWARM_BYTES 即停。
+                    long totalLength = -1;
+                    String contentRange = response.header("Content-Range");
+                    if (contentRange != null) {
+                        long fromRange = contentRangeTotal(contentRange);
+                        if (fromRange > 0) totalLength = fromRange;
+                    }
+                    if (totalLength < 0 && response.code() == 200) totalLength = body.contentLength();
+                    try (java.io.InputStream input = body.byteStream()) {
+                        java.io.ByteArrayOutputStream collected = new java.io.ByteArrayOutputStream();
+                        byte[] buffer = new byte[32 * 1024];
+                        int read;
+                        while (collected.size() < PREWARM_BYTES && (read = input.read(buffer)) != -1) {
+                            collected.write(buffer, 0, read);
+                        }
+                        byte[] bytes = collected.toByteArray();
+                        if (bytes.length > 0) touchPrewarmed(token, new PrewarmedHead(bytes, totalLength));
+                    }
+                }
+            } catch (Throwable error) {
+                // 预热失败不重试：下一次播放请求自己会走完整转发。记一条日志便于区分
+                // 「没触发」和「触发了但失败」，诊断时不至于两眼一抹黑。
+                Log.i(TAG, "prewarm failed for " + value + ": " + error.getClass().getSimpleName());
+            }
+        });
     }
 
     /** 有些 CDN 看 Referer 决定给不给资源：不带时回的是一段 HTML 而不是音频。 */
@@ -525,6 +609,58 @@ final class LocalAudioServer {
         }
         String range = headers.get("range");
         if (range != null && range.startsWith("bytes=")) request.header("Range", range);
+
+        // 首段命中预缓冲时直接从内存回，不带上游：<audio> 的起播请求（bytes=0-）就是它，
+        // 切歌的起播延迟因此从「上游 CDN 连接 + 首字节往返」变成内存拷贝。
+        // 只在起点落在预缓冲内、且请求是「从某点到结尾」的形态时接管；精确区间的探测性
+        // 请求（如 bytes=0-1）和落在预缓冲之外的 seek 照旧走完整转发，行为不变。
+        if (!"GET".equals(requestParts[0]) && !"HEAD".equals(requestParts[0])) {
+            // fall through：其它方法（OPTIONS 已在 handle 里答过）照原路走。
+        } else {
+            PrewarmedHead prewarmed = null;
+            synchronized (prewarmedBytes) {
+                PrewarmedHead cached = prewarmedBytes.get(token);
+                if (cached != null) {
+                    prewarmedBytes.remove(token);
+                    prewarmedBytes.put(token, cached);
+                    prewarmed = cached;
+                }
+            }
+            if (prewarmed != null && range != null && range.startsWith("bytes=")) {
+                String[] rangeParts = range.substring(6).split("-", -1);
+                try {
+                    long start = rangeParts[0].isEmpty() ? -1 : Long.parseLong(rangeParts[0].trim());
+                    if (start >= 0 && start < prewarmed.bytes.length && (rangeParts.length < 2 || rangeParts[1].isEmpty())) {
+                        int available = prewarmed.bytes.length - (int) start;
+                        // 总长未知时只能用「至少有这么多」的开放区间；已知时给真实总长，
+                        // 播放器才能算出时长、画进度条。
+                        String rangeEnd = prewarmed.totalLength > 0
+                            ? (prewarmed.bytes.length - 1) + "/" + prewarmed.totalLength
+                            : (prewarmed.bytes.length - 1) + "/*";
+                        StringBuilder response = new StringBuilder();
+                        response.append("HTTP/1.1 206 Partial Content\r\n");
+                        response.append("Content-Type: audio/mpeg\r\n");
+                        response.append("Accept-Ranges: bytes\r\n");
+                        response.append("Access-Control-Allow-Origin: *\r\n");
+                        response.append("Access-Control-Allow-Headers: range, content-range, content-length\r\n");
+                        response.append("Access-Control-Expose-Headers: range, content-range, content-length, accept-ranges\r\n");
+                        response.append("Connection: close\r\n");
+                        response.append("Content-Length: ").append(available).append("\r\n");
+                        response.append("Content-Range: bytes ").append(start).append('-').append(rangeEnd).append("\r\n");
+                        response.append("\r\n");
+                        output.write(response.toString().getBytes(StandardCharsets.US_ASCII));
+                        if ("GET".equals(requestParts[0])) {
+                            output.write(prewarmed.bytes, (int) start, available);
+                        }
+                        output.flush();
+                        Log.i(TAG, "prewarm hit " + available + "B for " + target);
+                        return;
+                    }
+                } catch (NumberFormatException ignored) {
+                    // 解析不了的 Range 交给原路。
+                }
+            }
+        }
 
         Response upstream;
         try {

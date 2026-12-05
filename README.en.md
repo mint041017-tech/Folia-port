@@ -11,8 +11,8 @@ Lyrics Reimagined // 辞曲新境
 
 [简体中文](README.md) | English
 
-[![GitHub release](https://img.shields.io/github/v/release/chthollyphile/folia-major?label=release)](https://github.com/whycfawa/folia-android/releases)
-[![GitHub stars](https://img.shields.io/github/stars/chthollyphile/folia-major?style=social)](https://github.com/whycfawa/folia-android/stargazers)
+[![GitHub release](https://img.shields.io/github/v/release/chthollyphile/folia-major?label=release)](https://github.com/mint041017-tech/folia-android/releases)
+[![GitHub stars](https://img.shields.io/github/stars/chthollyphile/folia-major?style=social)](https://github.com/mint041017-tech/folia-android/stargazers)
 [![All Contributors](https://img.shields.io/badge/all_contributors-35-orange.svg?style=flat-square)](CONTRIBUTORS.md)
 
 [User Guide](https://folia-site.cielaniska.top/guide/)
@@ -35,7 +35,7 @@ Folia is an online music player built around full-screen, immersive lyrics. It s
 ## Quick download
 
 > [!TIP]
-> - **GitHub**: [Latest Release](https://github.com/whycfawa/folia-android/releases)
+> - **GitHub**: [Latest Release](https://github.com/mint041017-tech/folia-android/releases)
 
 ## Showcase
 
@@ -160,7 +160,7 @@ For Linux packages, the Wayland / Hyprland remote control window, and other desk
 | Option | Details |
 | --- | --- |
 | **PWA (recommended)** | Deploy the web or self-hosted version, then add it to your home screen from Chrome for Android or iOS Safari to use it as a PWA. |
-| **Community ports (Android)** | [maimai993/folia-sonnet](https://github.com/maimai993/folia-sonnet) · [whycfawa/folia-android](https://github.com/whycfawa/folia-android) |
+| **Community ports (Android)** | [maimai993/folia-sonnet](https://github.com/maimai993/folia-sonnet) · [mint041017-tech/folia-android](https://github.com/mint041017-tech/folia-android) |
 | **Build it yourself (Android)** | If you are comfortable with the tooling, package the web version as an installable APK with Capacitor. See the example repository [chthollyphile/folia-sonnet](https://github.com/chthollyphile/folia-sonnet). |
 > [!NOTE]
 > Mods are experimental. Node-based mods are not available on mobile. They are off by default; turn them on in **Settings → Mods → Mod system**.

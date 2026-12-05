@@ -21,9 +21,9 @@ import android.os.SystemClock;
 
 import androidx.annotation.Nullable;
 
-import java.io.InputStream;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -39,11 +39,27 @@ import top.izuna.foliamajor.coloros.ColorOsLyricBridge;
 public class FoliaPlaybackService extends Service {
     private static final String CHANNEL_ID = "folia_playback";
     private static final int NOTIFICATION_ID = 31009;
+    /** 封面进通知/锁屏前的解码上限（最长边，像素）。512px 覆盖到 xxxhdpi 的 128dp 大图标还有余。 */
+    private static final int ARTWORK_MAX_DIMENSION = 512;
+    /** 封面缓存条目上限：8 张 512px ARGB_8888 ≈ 8 MB，足够覆盖连续切歌的来回。 */
+    private static final int ARTWORK_CACHE_MAX_ENTRIES = 8;
     public static final String ACTION_REFRESH_METADATA = "top.izuna.foliamajor.action.REFRESH_METADATA";
     private MediaSession mediaSession;
     private final ExecutorService artworkExecutor = Executors.newSingleThreadExecutor();
     private final OkHttpClient artworkClient = new OkHttpClient();
-    private final Map<String, Bitmap> artworkCache = new ConcurrentHashMap<>();
+    /**
+     * 封面缓存。以前是无界的 ConcurrentHashMap，且按原始分辨率整张解码（一张原图动辄几 MB 像素），
+     * 听多少首就攒多少张，长会话下内存单调上涨。现在：解码时压到 {@link #ARTWORK_MAX_DIMENSION}
+     * 以内（通知大图标 / MediaSession 封面的显示尺寸远小于原图），且只留最近用的 8 张
+     * （约 8 MB 上限），旧条目挤出后由 GC 回收。
+     */
+    private final Map<String, Bitmap> artworkCache = Collections.synchronizedMap(
+        new LinkedHashMap<>(16, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<String, Bitmap> eldest) {
+                return size() > ARTWORK_CACHE_MAX_ENTRIES;
+            }
+        });
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private volatile String currentArtworkUrl = "";
     private volatile String appliedArtworkUrl = "";
@@ -352,9 +368,8 @@ public class FoliaPlaybackService extends Service {
                 .build()).execute()) {
                 ResponseBody body = response.body();
                 if (response.isSuccessful() && body != null) {
-                    try (InputStream input = body.byteStream()) {
-                        bitmap = BitmapFactory.decodeStream(input);
-                    }
+                    // 网络流不能回退重读，先把正文读进内存再两段解码（量尺寸 → 按 inSampleSize 解）。
+                    bitmap = decodeScaled(body.bytes());
                     if (bitmap == null) failure = "decode-failed";
                 } else {
                     failure = "http-" + response.code();
@@ -385,6 +400,25 @@ public class FoliaPlaybackService extends Service {
 
     private interface ArtworkCallback {
         void onLoaded(Bitmap bitmap);
+    }
+
+    /** 按 {@link #ARTWORK_MAX_DIMENSION} 解码：先量边界算 inSampleSize（2 的幂），再真正解码。失败返回 null。 */
+    private static Bitmap decodeScaled(byte[] bytes) {
+        if (bytes == null || bytes.length == 0) return null;
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.length, bounds);
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        int width = bounds.outWidth;
+        int height = bounds.outHeight;
+        options.inSampleSize = 1;
+        while (Math.max(width, height) > ARTWORK_MAX_DIMENSION) {
+            options.inSampleSize *= 2;
+            width /= 2;
+            height /= 2;
+        }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
     }
 
     /**

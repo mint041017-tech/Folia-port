@@ -1,5 +1,13 @@
+// Capacitor 9 要求 JDK 21。原来 gradle.properties 里写死了一台机器的 org.gradle.java.home，
+// 换机器就构建不了。现在改为：
+//   - 编译用哪个 JDK 由 Java 工具链决定（app/build.gradle 声明 languageVersion 21）；
+//   - gradle.properties 里 org.gradle.java.installations.fromEnv 让工具链去环境变量
+//     FOLIA_JAVA_HOME / ANDROID_JAVA_HOME 指向的目录找 JDK 21（见那里的说明）；
+//   - 运行 Gradle 的守护进程本身也必须是 JDK 21（:capacitor-android 等库模块在 node_modules 里，
+//     不能给它们逐个配工具链，它们按「当前 JVM」编译，而当前 JVM 必须 21）。
+//     这由 gradle/gradle-daemon-jvm.properties 声明，只写「要 21」不写路径；
+//     守护进程的 JDK 探测与工具链用同一套逻辑，所以上面的 fromEnv 对它同样生效。
+
 include ':app'
-include ':capacitor-cordova-android-plugins'
-project(':capacitor-cordova-android-plugins').projectDir = new File('./capacitor-cordova-android-plugins/')
 
 apply from: 'capacitor.settings.gradle'

@@ -152,19 +152,26 @@ const NativeStageBridge: React.FC = () => {
 
     React.useEffect(() => {
         if (!IS_ANDROID_WEBVIEW || !enabled) return undefined;
+        // 词序列按当前行缓存：200ms 定时器每拍只需要新位置，词数组在整句期间是不变的，
+        // 不缓存的话每一拍都在重算 grapheme 时序并 JSON.stringify 整行。
+        let cachedLine: unknown = null;
+        let cachedWords = '[]';
         const timer = window.setInterval(() => {
             const position = currentTime.get();
             const active = lyrics?.lines?.[lineIndex];
             const span = active ? Math.max(0.001, active.endTime - active.startTime) : 0;
             const lineProgress = active ? Math.max(0, Math.min(1, (position - active.startTime) / span)) : 0;
             void updateNativeStageProgress({ position, duration, lineProgress }).catch(() => undefined);
-            const words = (active?.words || []).map(word => ({
-                text: word.text,
-                startTime: word.startTime,
-                endTime: word.endTime,
-                chars: buildWordGraphemeTimings(word),
-            }));
-            void updateNativeStageWords({ words: JSON.stringify(words), position }).catch(() => undefined);
+            if (active !== cachedLine) {
+                cachedLine = active;
+                cachedWords = JSON.stringify((active?.words || []).map(word => ({
+                    text: word.text,
+                    startTime: word.startTime,
+                    endTime: word.endTime,
+                    chars: buildWordGraphemeTimings(word),
+                })));
+            }
+            void updateNativeStageWords({ words: cachedWords, position }).catch(() => undefined);
         }, 200);
         return () => window.clearInterval(timer);
     }, [duration, enabled, lineIndex, lyrics]);

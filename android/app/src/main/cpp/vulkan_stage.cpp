@@ -778,7 +778,11 @@ Java_top_izuna_foliamajor_FoliaVulkanStageView_nativeReady(JNIEnv*, jobject) {
 extern "C" JNIEXPORT jboolean JNICALL
 Java_top_izuna_foliamajor_FoliaVulkanStageView_nativeRender(JNIEnv*, jobject) {
     State* s = state;
-    if (!s || !s->device) return JNI_FALSE;
+    // 背景管线失败的设备（已实测部分 Adreno 返回 -3）不能进入命令缓冲区录制：
+    // 继续提交会在驱动 vkBeginCommandBuffer 内触发 SIGABRT，直接杀死整个应用。
+    // 让 Java 层停止帧循环并由插件回退到 WebView。
+    if (!s || !s->device || !s->swapchain || !s->pipeline) return JNI_FALSE;
+    if (s->commands.empty() || s->framebuffers.size() != s->commands.size()) return JNI_FALSE;
     vkWaitForFences(s->device, 1, &s->inFlight, VK_TRUE, UINT64_MAX);
     vkResetFences(s->device, 1, &s->inFlight);
     uint32_t imageIndex = 0;

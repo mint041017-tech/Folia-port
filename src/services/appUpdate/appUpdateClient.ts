@@ -3,7 +3,7 @@ import { IS_ANDROID_WEBVIEW } from '../../utils/platform';
 // src/services/appUpdate/appUpdateClient.ts
 // GitHub Release 更新清单：公共镜像优先，GitHub 原地址兜底。
 
-const REPOSITORY = 'whycfawa/folia-android';
+const REPOSITORY = 'mint041017-tech/folia-android';
 const GITHUB_API_URL = `https://api.github.com/repos/${REPOSITORY}/releases/latest`;
 const GITHUB_PROXY_PREFIX = 'https://gh-proxy.org/';
 const RELEASE_TAG_PATTERN = /^v?(\d+\.\d+\.\d+)-android\.(\d+)$/;

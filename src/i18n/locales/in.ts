@@ -3709,7 +3709,7 @@ export default {
     "openCommandPalette": "Buka palette perintah",
     "openCommandPaletteQueue": "Buka antrean di palette perintah",
     "browserFullscreen": "Layar penuh",
-    "madeBy": "Proyek:",
+    "madeBy": "Dikelola oleh Suihe:",
     "joinCommunity": "Gabung komunitas",
     "communityDiscord": "Server Discord",
     "communityDiscordHint": "Buka tautan undangan",

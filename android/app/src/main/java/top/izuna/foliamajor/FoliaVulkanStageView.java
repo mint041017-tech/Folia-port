@@ -64,8 +64,9 @@ public class FoliaVulkanStageView extends TextureView implements TextureView.Sur
 
     private void init() {
         setSurfaceTextureListener(this);
+        // TextureView 不支持背景 drawable：setBackgroundColor 会直接抛 UnsupportedOperationException。
+        // 透明由 setOpaque(false) 与原生背景的 alpha 处理，不需要再设背景色。
         setOpaque(false);
-        setBackgroundColor(0x00000000);
         canvasStage = new FoliaNativeStageView(getContext());
     }
 
@@ -155,6 +156,7 @@ public class FoliaVulkanStageView extends TextureView implements TextureView.Sur
     public boolean isPlaying() { return playing; }
 
     private void renderText() {
+        if (!nativeReady() || !hasVulkanPipeline()) return;
         int width = getWidth();
         int height = getHeight();
         if (width <= 0 || height <= 0) return;
@@ -361,13 +363,14 @@ public class FoliaVulkanStageView extends TextureView implements TextureView.Sur
     @Override public void onSurfaceTextureAvailable(SurfaceTexture texture, int width, int height) {
         surfaceReady = true;
         createVulkan(texture);
-        if (!running) {
+        // 管线初始化失败的设备不启动原生帧循环；插件会据 hasVulkanPipeline() 回退 WebView。
+        if (nativeReady() && hasVulkanPipeline() && !running) {
             running = true;
             renderThread = new Thread(this, "FoliaVulkanStage");
             renderThread.start();
         }
         renderText();
-        scheduleFrame();
+        if (nativeReady() && hasVulkanPipeline()) scheduleFrame();
     }
 
     @Override public void onSurfaceTextureSizeChanged(SurfaceTexture texture, int width, int height) {

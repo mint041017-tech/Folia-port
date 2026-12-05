@@ -72,6 +72,8 @@ public class FoliaNativeStageView extends View {
     private float[][] charStarts = new float[0][];
     private float[][] charEnds = new float[0][];
     private float wordPosition = 0f;
+    /** 上一条 updateWords 的 JSON：JS 每 200ms 推一次同一行的相同内容，只在真的变了才重新解析分配。 */
+    private String lastWordsJson = null;
     private long frameCount;
     private boolean playing = true;
     private boolean attached = false;
@@ -184,8 +186,14 @@ public class FoliaNativeStageView extends View {
     }
 
     public void updateWords(String json, float position) {
+        String incoming = json == null ? "[]" : json;
+        if (incoming.equals(lastWordsJson)) {
+            // 同一句歌词的重复推送：逐字点亮只需要新位置，数组全部不变，跳过解析与分配。
+            wordPosition = position;
+            return;
+        }
         try {
-            JSONArray array = new JSONArray(json == null ? "[]" : json);
+            JSONArray array = new JSONArray(incoming);
             int count = array.length();
             String[] texts = new String[count];
             float[] starts = new float[count];
@@ -220,6 +228,7 @@ public class FoliaNativeStageView extends View {
             charStarts = charStartsLocal;
             charEnds = charEndsLocal;
             wordPosition = position;
+            lastWordsJson = incoming;
         } catch (Throwable ignored) {
         }
     }

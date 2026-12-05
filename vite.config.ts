@@ -205,6 +205,13 @@ export default async function viteConfig(_config: ConfigEnv): Promise<UserConfig
     .digest('hex')
     .slice(0, 12)}`;
 
+  // 安卓壳（Capacitor）里的页面由 WebViewLocalServer 从 APK 的 assets 提供，不走网络：
+  // 没有离线可言，workbox 把整站 281 个文件（约 19 MB）再「下载」一遍写进 Cache Storage 没有任何用处，
+  // 还把 Service Worker 的就绪推迟到首次启动的近 4 秒之后 —— 而本地封面路由（/__folia_cover/）
+  // 寄生在这个 worker 里，封面要等它激活才出得来。所以壳里只保留 worker 本身（封面路由要用），
+  // 清空预缓存与离线导航回退。网页版 / Docker 版照旧，离线可用性一点不变。
+  const isCapacitorBuild = process.env.FOLIA_BUILD_TARGET === 'capacitor';
+
   return {
     base: process.env.ELECTRON === 'true' ? './' : '/',
     worker: {
@@ -295,7 +302,11 @@ export default async function viteConfig(_config: ConfigEnv): Promise<UserConfig
           importScripts: [localCoverWorkerImport],
           // Docker serves this file dynamically; it must never be pinned in the PWA precache.
           // The cover route is stored with the worker script itself, so precaching it is redundant.
-          globIgnores: ['**/runtime-config.js', '**/assets/folium-icons/**', '**/folia-cover-sw.js'],
+          globIgnores: isCapacitorBuild
+            ? ['**/*']
+            : ['**/runtime-config.js', '**/assets/folium-icons/**', '**/folia-cover-sw.js'],
+          // 壳里不需要离线导航回退：index.html 永远能从 APK 里拿到。
+          navigateFallback: isCapacitorBuild ? undefined : '/index.html',
           runtimeCaching: [{
             // Per-icon chunks load on demand. Their names are content-hashed, so an icon cached on
             // first use can be served as-is when the app later starts offline.

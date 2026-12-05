@@ -277,12 +277,12 @@
     }
   },
   "dependencies": {
-    "@capacitor/android": "^8.4.2",
-    "@capacitor/browser": "^8.0.4",
-    "@capacitor/core": "^8.4.2",
-    "@capacitor/filesystem": "^8.1.5",
-    "@capacitor/splash-screen": "^8.0.2",
-    "@capacitor/status-bar": "^8.0.3",
+    "@capacitor/android": "9.1.0",
+    "@capacitor/browser": "9.0.2",
+    "@capacitor/core": "9.1.0",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/splash-screen": "9.0.2",
+    "@capacitor/status-bar": "9.0.2",
     "@google/genai": "^2.24.0",
     "@neteasecloudmusicapienhanced/api": "4.41.1",
     "@xhayper/discord-rpc": "^1.5.1",
@@ -306,8 +306,8 @@
   },
   "devDependencies": {
     "@applemusic-like-lyrics/ttml": "^1.0.1",
-    "@capacitor/assets": "^3.0.5",
-    "@capacitor/cli": "^8.4.2",
+    "@capacitor/assets": "4.0.0",
+    "@capacitor/cli": "9.1.0",
     "@chenglou/pretext": "^0.0.9",
     "@electron/asar": "3.4.1",
     "@emnapi/core": "1.11.3",
@@ -365,11 +365,11 @@
   },
   "overrides": {
     "@babel/plugin-transform-runtime": "7.29.7",
-    "concurrently": {
-      "shell-quote": "1.12.0"
-    },
     "@discordjs/rest": {
       "undici": "^6.27.0"
+    },
+    "concurrently": {
+      "shell-quote": "1.12.0"
     },
     "qs": "6.16.0",
     "three-stdlib": {

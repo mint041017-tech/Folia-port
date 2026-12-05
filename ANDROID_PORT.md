@@ -24,16 +24,21 @@ Android 启动时会在 `src/index.tsx` 安装原生桥，模拟浏览器扩展�
 ## 构建环境
 
 - Node.js 24
-- JDK 21（Capacitor 8 的 source/target 级别是 21，必须用 JDK 21；工程里通过 `android/gradle.properties` 的 `org.gradle.java.home` 指定）
+- JDK 21（Capacitor 9 / AGP 9.4.1 的 source/target 级别是 21；Gradle 守护进程也用 21，
+  否则 :capacitor-android 等库模块会以当前 JVM 编译并报「无效的源发行版：21」）
 - Android Studio
-- Android SDK 36.1
-- Android Build Tools 36.x
+- Android SDK Platform 37.0
+- Android Build Tools 37.0.0
 
-本机已验证路径：
+JDK 位置不再写死在工程里。构建前把 `FOLIA_JAVA_HOME`（或 `ANDROID_JAVA_HOME`）指向 JDK 21；
+Gradle 通过 `org.gradle.java.installations.fromEnv` 找到它。`gradle/gradle-daemon-jvm.properties`
+只声明 `toolchainVersion=21`，不包含任何机器路径或自动下载地址。
+
+本次验证使用的路径（示例，不是构建要求）：
 
 ```text
-JDK 21:      C:\Program Files\Microsoft\jdk-21.0.12.101-hotspot
-Android SDK: C:\Users\whycf\Android\Sdk
+JDK 21:      C:\Users\Administrator\Desktop\Folia-port\_tools\jdk21\jdk-21.0.13.1+2
+Android SDK: C:\Android\Sdk
 ```
 
 ## 安装 JS 依赖
@@ -45,6 +50,10 @@ npm install
 ## 构建网页产物
 
 ```powershell
+# 洛雪沙箱资产是 build:capacitor 的必需前置产物，只构建它需要的音源即可。
+$env:FOLIA_BUNDLED_SOURCES='lxmusic'
+node dev/sources/build.mjs
+
 $env:VITE_NETEASE_API_BASE='extension'
 $env:VITE_QQ_API_BASE='extension'
 $env:VITE_KUGOU_API_BASE='extension'
@@ -62,9 +71,9 @@ npx cap sync android
 Windows：
 
 ```powershell
-$env:ANDROID_HOME='C:\Users\whycf\Android\Sdk'
-$env:ANDROID_SDK_ROOT='C:\Users\whycf\Android\Sdk'
-$env:JAVA_HOME='C:\Program Files\Microsoft\jdk-21.0.12.101-hotspot'
+$env:ANDROID_HOME='C:\Android\Sdk'
+$env:ANDROID_SDK_ROOT='C:\Android\Sdk'
+$env:FOLIA_JAVA_HOME='C:\path\to\jdk-21'
 cd android
 .\gradlew.bat assembleDebug
 ```
@@ -113,7 +122,9 @@ QQ 的同一套形状也用于专辑订阅与歌单写入。
 - `npm run build:capacitor` 已通过
 - `npx cap sync android` 已通过
 - `gradlew assembleDebug` 已通过，产出 `android/app/build/outputs/apk/debug/app-debug.apk`
-- APK 包名 `top.izuna.foliamajor`，当前版本 `0.7.20-android.196`（`versionCode` 234），minSdk 24，targetSdk 36
+- APK 包名 `top.izuna.foliamajor`，当前版本 `0.8.2-android.522`（`versionCode` 560），minSdk 26，targetSdk 37
+- Capacitor 9.1.0 / Gradle 9.8.2 / AGP 9.4.1；release 启用 R8 与资源裁剪，仅出 arm64-v8a；
+  debug 额外包含 x86_64 原生库，方便没有 ARM 转译层的模拟器安装
 
 ## 尚未完成
 
@@ -1318,3 +1329,194 @@ AI 合并上游模型发现/预设接口并保留安卓直连运行时；`packag
 - 只把 `package.json` / `package-lock.json` 的版本改成 `0.8.0-android.502`、`android/app/build.gradle` 的
   `versionCode` 递增到 `540`，不改任何功能或界面代码；用于从已安装的 501 测「发现新版本 → 下载 → 安装」流程。
 - 检查：`verify-android-bundle` 通过；签名证书不变（`363221d9…ab0d58`）。
+
+### 0.8.2-android.522 + Capacitor 9：升级与性能优化
+
+本次以参考项目 `0.8.2-android.522` 为基础，没有改成原生 Android UI；仍是 Capacitor WebView 壳。
+升级和优化在 `perf/capacitor-9` 分支进行，所有改动已暂存但尚未提交。
+
+#### 工具链升级
+
+- `@capacitor/core` / `android` / `cli` 升到 9.1.0，`browser` / `splash-screen` / `status-bar` 升到
+  9.0.2，`filesystem` 升到 9.0.0，`@capacitor/assets` 升到 4.0.0（去掉旧版对 cli 5 的传递依赖）。
+- AGP 8.13.0 → 9.4.1、Gradle 8.14.3 → 9.8.2、compileSdk/targetSdk 36.1 → 37、minSdk 24 → 26。
+  **Android 7.x（API 24/25）不再受支持**，这是 Capacitor 9 的硬性下限。
+- Java 编译与 Gradle 守护进程都要求 JDK 21。原 `org.gradle.java.home` 写死了某台机器路径，已删除，
+  改为 `org.gradle.java.installations.fromEnv=FOLIA_JAVA_HOME,ANDROID_JAVA_HOME`；
+  `gradle-daemon-jvm.properties` 只写 `toolchainVersion=21`。
+- 不直接运行 `npx cap migrate`：它会自动改 MainActivity、强制开 R8 并重装依赖。本次按 CLI 9.1.0
+  自带模板和迁移源码手工完成同等步骤。
+- Cordova 支持没有删除：项目仍使用 `cordova-plugin-apkupdater`。`npx cap sync android` 检测到它后，
+  自动重新生成 `:capacitor-cordova-android` 与 `:capacitor-cordova-android-plugins`。
+- Capacitor 9 新增内置 `SystemBars`，默认会接管 decorView 的 insets 与 padding；本项目已有
+  `PhoneFitCutout` 全权管理沉浸式布局。为避免两套监听互相覆盖，`capacitor.config.json` 设置
+  `SystemBars.insetsHandling = "disable"`。已在真机 WebView 157 / Android 17 上确认布局没有黑边或错位。
+- AGP 9 移除 `proguard-android.txt`，已改为 `proguard-android-optimize.txt`；旧式 `task clean(type: Delete)`
+  改为 `tasks.register('clean', Delete)`。
+
+#### 性能优化
+
+1. **桥日志**：`loggingBehavior` 从 `debug` 改为 `none`。Capacitor 9.1.0 的 `native-bridge.js`
+   在该开关开启时逐条打印桥调用参数与完整返回值（包括整个响应正文）。A/B 实测冷启动后 25 秒，
+   这类日志从 28 条、其中 78 KB 带 `bodyBase64` 的日志降为 0。`production` 在 9.1.0 源码中
+   与 `debug` 一样会打开全量日志，不能作为折中。代价是 logcat 不再收到应用自己的 console 输出，
+   排查改用应用内诊断报告；冷启动时间没有可测出的差异。
+2. **PWA 预缓存**：Capacitor 构建目标下 `globIgnores = ['**/*']`，并去掉离线导航回退。
+   APK assets 本来就不走网络，281 项 / 19 MB 的 Workbox 预缓存没有意义。Service Worker 本身保留，
+   `/__folia_cover/` 仍由 `folia-cover-sw.js` 应答，不能整个移除 PWA。
+   真机 DevTools 探针实测：Cache Storage 从 19 MB 降到 0；重置 SW 后的首次启动，SW 就绪从
+   **3827 ms 降到 1678 ms**。本地封面路由需要等 worker 激活，因此这项直接改善首启封面可用时间。
+   页面 LCP 基本持平（约 1.4–1.6 秒），没有以牺牲首屏为代价。
+3. **通知封面缓存**：`FoliaPlaybackService.artworkCache` 原来是无界 `ConcurrentHashMap`，
+   并把每张封面按原始分辨率解码永久保留。现在最长边最多 512px，并使用 8 条 access-order LRU，
+   约 8 MB 上限。采样循环按最长边递增 `inSampleSize`，覆盖非正方形与极端长宽比封面。
+4. **原生舞台重复歌词推送**：JS 原来每 200ms 重算 grapheme 时序并 `JSON.stringify` 同一行歌词；
+   Java 每拍重新 `new JSONArray` 并分配六组数组。现在 JS 按活动行缓存序列化结果，
+   Java 收到相同 JSON 时只更新播放位置。逐字点亮仍每 200ms 获得新位置，功能不变。
+5. **原生库优化与 R8**：CMake 增加 C++17、Debug `-O1` / 非 Debug `-O3`、函数/数据分段、
+   隐藏符号与链接期 `--gc-sections`。release 打开 `minifyEnabled true` 与 `shrinkResources true`；
+   Capacitor/Cordova 自带 consumer rules 保留反射入口，本工程另保留 Vulkan JNI 类与两个 WebView
+   `@JavascriptInterface` 内部桥。
+6. **原生舞台的安全回退（真机发现）**：`FoliaVulkanStageView` 是 TextureView，却调用
+   `setBackgroundColor`，会直接抛 `TextureView doesn't support displaying a background drawable`，
+   已删除该调用。修复后进一步实测发现，本机 Adreno 的背景/文字管线创建返回
+   `VK_ERROR_INITIALIZATION_FAILED (-3)`，继续渲染会在驱动的 `vkBeginCommandBuffer` 内触发 SIGABRT。
+   现在只在背景管线可用时启动原生帧循环，并在启用前等待 surface/管线检查；
+   不可用时拒绝启用并恢复 WebView。实测开启后返回 `native-stage-pipeline-unavailable`，
+   应用进程保持存活、WebView 播放界面正常。**这不是把 Vulkan 舞台在该设备上修到可用**；
+   其管线/驱动兼容仍需另做专项工作，实验开关默认保持关闭。
+
+#### 验证边界
+
+- 升级后的 debug 包已在 Xiaomi 2210132C（Android 17 / API 37 / arm64 / Adreno / WebView 157）
+  上安装运行：冷启动 `am start -W` 约 1.7 秒，歌单封面流和底部播放条正常，原生桥、
+  `127.0.0.1` 音频代理与歌词预取有实际工作日志，没有 FATAL/ANR。
+- PWA 优化使用同一台真机、同一 WebView 的 DevTools `performance` 与 Cache Storage 数据测量，
+  不是根据代码推断。
+- R8 release 构建与 Android JVM 单测通过；未压缩 APK 从约 20.30 MB 降到约 13.96 MB。
+  release 在真机冷启动首帧约 1366 ms，歌单封面流与底部播放条截图正常，未出现 R8 反射/JNI 崩溃。
+  `app-release-unsigned.apk` 没有正式发布签名；`apksigner verify` 报 `DOES NOT VERIFY`。
+  本机能够安装它不代表通过标准 Android 签名校验，分发前必须配置正式签名。
+  可直接安装验证的包是 `app-debug.apk`（debug 签名）。
+- `npm run typecheck` 通过（tsc 与 sources 类型检查均 0 错误）；`npm run verify:android` 通过。
+- 全量 JS 单测结果：**1364 个测试文件通过、21 个失败、2 个跳过**，不是全绿。
+  失败包括参考工程已有记录的 `packages/coven`、`appearanceImportPlan`，以及部分 provider/视觉样式测试；
+  本轮没有把这些失败当作通过。
+- 失败子集对照：`drumHitsResume`、`fumeLineFit`、`hanabiFireworks`、`machi/kowloon` 在当前分支
+  与未修改基线上单独重跑均通过（4/4），说明它们在全量并发运行中有不稳定性；
+  `appearanceImportPlan` 则在两边同样失败（1/5），属于基线既有失败，不是本轮引入。
+  其余 provider / 架构类失败没有做完整的基线全量对照；本轮未修改这些 provider 的源码。
+- 实验性 Vulkan 舞台：见上面的安全回退说明；本机没有成功出帧，不能宣称其视觉模式已验证。
+- `cordova-plugin-apkupdater` 只验证了插件同步、Manifest 权限与打包；真实「下载 APK → 安装」未测。
+- 各音乐平台登录、VIP 播放、完整切歌/拖动、ColorOS 锁屏歌词、实验性原生 Vulkan 舞台、
+  Apple Music/YouTube Music/洛雪沙箱等完整功能矩阵没有逐项回归。
+
+#### 启动过渡（遮罩 → 首屏的丝滑交接）
+
+- `index.html` 在首帧之前给 `<html>` 加 `folia-app-booting`：内联 CSS 让 `#root` 从
+  `translate3d(0,14px,0) scale(0.985)`、`opacity:0` 起步（只动 transform/opacity，无额外布局）。
+- `AppSplashGate` 等两个 `requestAnimationFrame`（React 首帧已提交并绘制）再调 `hideAppSplash`；
+  `appSplash.ts` 保证遮罩至少呈现 600ms（正常冷启动 FCP 约 850ms，不增加等待；慢加载不受下限影响），
+  然后同时：`#root` 过渡到就位（400ms opacity / 480ms transform，`cubic-bezier(0.22,1,0.36,1)`）、
+  遮罩的 F 标志上浮缩小淡出（360/420ms）、遮罩整体淡出（420ms）。
+- 交接完成后加 `folia-app-entered` 清除 `#root` 的 transform：transform 会给 `fixed` 的 AppShell
+  建立新的包含块，不清掉会让应用里的 fixed 页面/弹窗一直相对 `#root` 定位（开发中实测过这个坑：
+  不清时 AppShell 高度塌成 0、整屏黑）。`booting/ready` 状态都给 `#root` 设了 `min-height:100dvh`，
+  过渡期间 fixed 子元素也有正确的包含块尺寸。
+- `prefers-reduced-motion` 下全部退化为 120ms 淡入淡出、无位移；OBS/`splash=0` 入口直接加
+  `ready+entered`，不参与过渡。
+- 真机（Xiaomi 2210132C）冷启动实测：过渡正常落位（`folia-app-ready folia-app-entered`）、
+  AppShell 高度 914px 正常、无崩溃；`am start -W` 约 1.7s 与加过渡前持平。
+
+#### 移动端 UI 审查结论（2026-12-05 真机实测，只记录，未改动 UI）
+
+在 Xiaomi 2210132C（1080×2400 / 420dpi / WebView 157）上用 DevTools 读真实 DOM 几何 + adb 真实点击审查。
+**按用户决定，本轮审查发现的问题只记录，UI 保持原样；以下尺寸均为 CSS 像素实测值。**
+
+总体判断：核心路径（首页 → 搜索 → 设置 → 播放页 → 横屏）布局完整、无溢出遮挡、
+无障碍名齐全、键盘弹出正常，操作基本符合直觉；主要短板是**部分触控目标明显偏小**，
+以及设置帮助页在手机上默认铺满不可用的键盘快捷键说明。
+
+| 位置 | 实测 | 触控建议（Android 48dp 档） | 状态 |
+| --- | --- | --- | --- |
+| 首页中间导航一排按钮 | 34×34（文字页签高 27） | 偏小，易误触相邻 | 未改（用户要求保持 UI） |
+| 播放页上一首/下一首箭头 | 20×20（phone-fit 下被 CSS 强制） | 严重偏小 | 未改 |
+| 底部循环/歌词时间轴槽位 | 32×32 | 偏小 | 未改 |
+| 进度条可拖区域 | 视觉轨道 6px（range 覆盖同高） | 偏细 | 未改 |
+| 设置页关闭/类别按钮 | 32×32 | 偏小 | 未改 |
+| 播放页主要操作（喜爱/歌单/歌词样式等） | 44×44 | 良好 | — |
+| 播放键/展开卡片/思索按钮 | 40–48 | 良好 | — |
+| 搜索输入框/搜索按钮 | 50/44 | 良好 | — |
+
+其他观察：
+- 「手机适配」开关默认关闭；关闭时上面那套 phone-fit 专用布局（含播放条两行式、弹窗安全区）
+  全部不生效，普通用户拿到的是桌面响应式布局。是否默认开启属产品决策，未改。
+- 帮助页在手机上默认平铺「键盘快捷键」「播放页面控制」两大段（Ctrl+K/Space 等），
+  占据首屏主要空间且触屏不可用；工程里已有 `FoldedGroup` 组件可低成本折叠，未改。
+- 横屏（phone-fit 开启、原生锁横屏实测 914×411）：中间导航自动变竖排、无横向溢出、
+  播放条居中，符合直觉。
+- 搜索页输入框点击（adb 真实 tap）IME 正常弹出、无遮挡。
+- 「展开」按钮的语义是展开导航而非进入播放页，与直觉略有出入；「回到播放页」按钮明确。
+
+#### 收尾性能审查（2026-12-05，最终包真机复测）
+
+在最终 debug 包（含启动过渡动画、UI 保持原样）上重测，与最初基线同口径：
+
+| 指标 | 优化前基线 | 最终复测 | 结论 |
+| --- | --- | --- | --- |
+| 冷启动 `am start -W`（3 轮中位） | 1758 ms | 1770 ms | 持平（动画不拖慢启动） |
+| SW 就绪（热启动） | 1466 ms | 1313 ms | 略优 |
+| SW 就绪（重置后首启） | 3827 ms | 1678 ms（前测） | **↓56%**，保持 |
+| 预缓存写入 | 19 MB / 281 项 | **0 MB / 2 项** | 保持 |
+| 桥日志（25s 窗口） | 28 条 / 78 KB 正文 | **0 条 / 0 KB** | 保持 |
+| FCP/LCP（DevTools） | 868 / 1560 ms | 1764 / 1764 ms | 见下方说明 |
+| 播放中进程 CPU（/proc 采样 5s） | 未测 | ~120%（8 核） | 正常构成，见下 |
+| 帧统计（gfxinfo，播放页） | 未测 | 16833 帧，janky 0.03%，90 分位 10ms | 健康 |
+| 空闲 Java Heap | 未测 | 稳定 ~13.4 MB（8s 无漂移） | 稳定 |
+| release APK | 20.30 MB / 15 个 dex | **13.31 MB / 1 个 dex（1.4MB）** | **↓34%** |
+| `libfolia_vulkan.so`（release, -O3） | 652 KB | 520 KB | **↓20%** |
+
+FCP/LCP 变高的说明：不是回归。启动过渡动画有意把首屏内容的呈现推迟到与遮罩交接的
+那一刻（遮罩最短 600ms + 交接 480ms），DevTools 的 FCP/LCP 记录的是这个被设计推迟的
+绘制时刻；`am start` 的应用就绪时间持平、SW 就绪反而提前，加载本身没有变慢。
+若要纯加载指标，`prefers-reduced-motion` 下动画退化为 120ms 淡入淡出。
+
+播放期 CPU 构成（线程级 top）：Chromium 渲染管线（GPU 22.5% + RenderThread 18.5% +
+主线程 16%）、JIT 23%（播放页刚打开的热点编译）、音频/网络/桥线程各 <11%。
+没有失控循环；渲染占比高是全屏歌词动画 + WebGL 背景的固有成本。
+
+遗留性能项（本轮未做，按收益排序）：
+1. 播放页全屏歌词动画的渲染开销（GPU+渲染约 40% CPU）：帧率档位（30/60fps）已存在，
+   可考虑默认按设备档位推荐 60fps，或在设置里更醒目。
+2. `frameTimingDiagnostics` 的 rAF 采样循环常驻（页面隐藏时已停）；如需极限省电可做按需启用。
+3. `LocalAudioServer` 对远端流无预取：切歌时首字节延迟取决于上游 CDN，可加下一首预缓冲。
+4. 首包 JS 仍大（bootstrap 2.4MB + config 2.6MB + icu 字典 3.8MB）：属上游 Web 架构，
+   Capacitor 壳内可用更激进的代码分割，但牵动上游构建，收益/风险比一般。
+
+### 预缓冲（LocalAudioServer 首段字节预热）
+
+URL 层的预取（prefetchService.ts）早已存在：切歌前 2 首、后 1 首的地址/歌词/封面提前解析。
+真正缺的是字节层——`<audio>` 起播时仍要现场向 CDN 走一次完整连接 + 首字节往返。
+
+- `registerRemoteAudio`（非洛雪路）注册成功后异步预取首 256KB 进内存（`Range: bytes=0-262143`，
+  200 也接受——有些 CDN 不认 Range）；洛雪那一路有自己的限速记账（LxLimits），预热会绕开它，不碰。
+- 预缓冲按 token 存 LRU，8 条 × 256KB = 2MB 上限；条目带上游报的整首总长。
+- `<audio>` 的起播请求（`bytes=N-`，N 落在预缓冲内）直接从内存回 206（真实总长，播放器能算时长）；
+  精确区间探测（`bytes=0-1`）与预缓冲外的 seek 照旧走完整转发，行为不变。
+- 预热失败静默（只留一条日志区分「没触发」与「失败」），不影响任何播放路径。
+- 真机实测：`prewarm hit 262144B`，`Content-Range: bytes 0-262143/1961133`；
+  媒体键切歌（新 URL 注册→预热→起播）命中，播放正常。
+- 已知边界：命中只覆盖首段，播到 256KB 处的接缝会再发一次 `bytes=262144-` 走上游——
+  这是第一版的安全取舍（不碰转发主路径）；后续可做「预缓冲尾部接上游流」消除接缝。
+
+### 署名与发布（岁禾 / Suihe）
+
+- 设置页「作者：岁禾」（四份语言：作者：岁禾 / Maintained by Suihe / Dikelola oleh Suihe /
+  Được duy trì bởi Suihe）；项目链接、官网行、应用内更新源、AI 帮助、诊断 issue 链接
+  共 6 处指向 `mint041017-tech/folia-android`。
+- README/README.en 的徽章与下载链接指向本仓库；**署名链保留**：上游 chthollyphile/folia-major
+  与 Android 移植基础 whycfawa/folia-android 的链接原样保留（AGPL-3.0 与 fork 礼仪）。
+- 发布签名：`android/app/folia-release.jks`（CN=Folia, OU=Suihe；PKCS12，30 年），
+  `android/keystore.properties` 本地持有，两者均被 gitignore，**不进仓库**。
+  签名 release 实测：`apksigner verify` V2 通过，真机安装冷启动 1727ms 无崩溃。
+  注意：这是新钥，与参考项目的签名不同——原版用户升级需卸载重装（数据不迁移）。

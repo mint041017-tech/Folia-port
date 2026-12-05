@@ -62,13 +62,27 @@ public class FoliaNativeStagePlugin extends Plugin {
                             ViewGroup.LayoutParams.MATCH_PARENT));
                 }
                 stageView.setVisibility(FoliaVulkanStageView.VISIBLE);
-                // 原生控制条暂不启用：保留 WebView 原有控制条，避免样式和交互被替换。
-                WebView webView = getBridge() == null ? null : getBridge().getWebView();
-                if (webView != null) webView.setBackgroundColor(Color.TRANSPARENT);
-                getContext().getSharedPreferences(PREFS, 0).edit().putBoolean(ACTIVE, true).apply();
-                JSObject result = new JSObject();
-                result.put("enabled", true);
-                call.resolve(result);
+                // TextureView 的 surface 与 Vulkan 管线是异步创建的。确认可用后才隐藏 WebView 背景：
+                // 驱动不支持/管线失败时直接回退，不把用户留在透明 WebView 或驱动崩溃路径上。
+                stageView.postDelayed(() -> {
+                    if (stageView == null) {
+                        call.reject("native-stage-surface-unavailable");
+                        return;
+                    }
+                    if (!stageView.isVulkanReady() || !stageView.hasVulkanPipeline()) {
+                        String detail = stageView.getVulkanError();
+                        removeStage();
+                        call.reject("native-stage-pipeline-unavailable" + (detail.isEmpty() ? "" : ": " + detail));
+                        return;
+                    }
+                    // 原生控制条暂不启用：保留 WebView 原有控制条，避免样式和交互被替换。
+                    WebView webView = getBridge() == null ? null : getBridge().getWebView();
+                    if (webView != null) webView.setBackgroundColor(Color.TRANSPARENT);
+                    getContext().getSharedPreferences(PREFS, 0).edit().putBoolean(ACTIVE, true).apply();
+                    JSObject result = new JSObject();
+                    result.put("enabled", true);
+                    call.resolve(result);
+                }, 400);
             } catch (Throwable error) {
                 removeStage();
                 call.reject("native-stage-enable-failed: " + error);

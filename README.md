@@ -11,8 +11,8 @@ Lyrics Reimagined // 辞曲新境
 
 简体中文 | [English](README.en.md)
 
-[![GitHub release](https://img.shields.io/github/v/release/chthollyphile/folia-major?label=release)](https://github.com/whycfawa/folia-android/releases)
-[![GitHub stars](https://img.shields.io/github/stars/chthollyphile/folia-major?style=social)](https://github.com/whycfawa/folia-android/stargazers)
+[![GitHub release](https://img.shields.io/github/v/release/mint041017-tech/folia-android?label=release)](https://github.com/mint041017-tech/folia-android/releases)
+[![GitHub stars](https://img.shields.io/github/stars/mint041017-tech/folia-android?style=social)](https://github.com/mint041017-tech/folia-android/stargazers)
 <!-- ALL-CONTRIBUTORS-BADGE:START - Do not remove or modify this section -->
 [![All Contributors](https://img.shields.io/badge/all_contributors-35-orange.svg?style=flat-square)](CONTRIBUTORS.md)
 <!-- ALL-CONTRIBUTORS-BADGE:END -->
@@ -24,9 +24,10 @@ Lyrics Reimagined // 辞曲新境
 </div>
 
 > [!IMPORTANT]
-> **本仓库是 Folia 的非官方 Android 移植 fork，与上游作者无关。**
+> **本仓库是 Folia 的非官方 Android 移植 fork，由岁禾（Suihe）维护，与上游作者无关。**
 >
 > - 上游项目：[chthollyphile/folia-major](https://github.com/chthollyphile/folia-major)
+> - Android 移植基础：[whycfawa/folia-android](https://github.com/whycfawa/folia-android)（本仓库在其 0.8.2-android.522 基础上继续维护）
 > - 本仓库基于上游项目进行 Android 移植和维护，包含 Capacitor Android 容器、平台桥、后台播放、锁屏媒体控制与本地音乐等 Android 功能。
 > - 本仓库仍按上游项目的 **AGPL-3.0** 许可证发布，第三方组件与许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 
@@ -38,7 +39,7 @@ Folia是一个以全屏沉浸式歌词播放为核心的在线音乐播放器，
 ## 快速下载
 
 > [!TIP]
-> - **GitHub**：[Latest Release](https://github.com/whycfawa/folia-android/releases)
+> - **GitHub**：[Latest Release](https://github.com/mint041017-tech/folia-android/releases)
 
 ## 展示
 

@@ -3,6 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // 首帧之前就标记启动状态：下面的内联 CSS 让真实界面从轻微下沉、缩小开始，
+      // React 首帧提交后再与加载遮罩一起交接，避免遮罩消失时界面硬切进来。
+      document.documentElement.classList.add('folia-app-booting');
+    </script>
     <meta name="referrer" content="no-referrer" />
     <meta name="description" content="一个动态歌词播放器，支持 AI 主题生成" />
     <meta name="theme-color" content="#09090b" />
@@ -50,7 +55,45 @@
         justify-content: center;
         background-color: #09090b;
         font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-        transition: opacity 320ms ease;
+        transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      /* 遮罩与真实界面共用一段交接时间：只动 transform/opacity，避免首屏额外布局。 */
+      html.folia-app-booting #root {
+        min-height: 100vh;
+        min-height: 100dvh;
+        opacity: 0;
+        transform: translate3d(0, 14px, 0) scale(0.985);
+        transform-origin: 50% 46%;
+      }
+
+      html.folia-app-ready #root {
+        min-height: 100vh;
+        min-height: 100dvh;
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+        transition:
+          opacity 400ms cubic-bezier(0.22, 1, 0.36, 1),
+          transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      /* transform 会给 fixed 的 AppShell 建立新的 containing block；交接结束后必须清掉，
+         否则应用里的 fixed 页面/弹窗会一直相对 #root 而不是视口定位。 */
+      html.folia-app-entered #root {
+        transform: none;
+        transition: none;
+      }
+
+      #app-splash .app-splash-inner {
+        transition:
+          opacity 360ms cubic-bezier(0.22, 1, 0.36, 1),
+          transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      #app-splash.is-hiding .app-splash-inner {
+        opacity: 0 !important;
+        transform: translate3d(0, -10px, 0) scale(0.94);
+        animation: none;
       }
 
       #app-splash.is-hiding {
@@ -303,6 +346,14 @@
       }
 
       @media (prefers-reduced-motion: reduce) {
+        html.folia-app-booting #root,
+        html.folia-app-ready #root,
+        #app-splash,
+        #app-splash .app-splash-inner {
+          transform: none;
+          transition-duration: 120ms;
+        }
+
         #app-splash .app-splash-inner {
           opacity: 1;
           animation: none;
@@ -334,6 +385,8 @@
           // Electron 的透明播放背景 / 壁纸窗口（main.cjs 传 splash=0）会在桌面上闪一个黑块。
           var params = new URLSearchParams(window.location.search);
           if (params.get('obs') === '1' || window.location.pathname === '/obs' || params.get('splash') === '0') {
+            document.documentElement.classList.remove('folia-app-booting');
+            document.documentElement.classList.add('folia-app-ready', 'folia-app-entered');
             var splash = document.getElementById('app-splash');
             if (splash) {
               splash.remove();

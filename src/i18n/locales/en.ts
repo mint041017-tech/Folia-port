@@ -3709,7 +3709,7 @@ export default {
     "openCommandPalette": "Open command palette",
     "openCommandPaletteQueue": "Open queue in command palette",
     "browserFullscreen": "Fullscreen",
-    "madeBy": "Project:",
+    "madeBy": "Maintained by Suihe:",
     "joinCommunity": "Join the community",
     "communityDiscord": "Discord server",
     "communityDiscordHint": "Open the invite link",

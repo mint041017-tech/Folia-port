@@ -3709,7 +3709,7 @@ export default {
     "openCommandPalette": "Mở bảng lệnh",
     "openCommandPaletteQueue": "Mở hàng đợi trong bảng lệnh",
     "browserFullscreen": "Toàn màn hình",
-    "madeBy": "Dự án:",
+    "madeBy": "Được duy trì bởi Suihe:",
     "joinCommunity": "Tham gia cộng đồng",
     "communityDiscord": "Máy chủ Discord",
     "communityDiscordHint": "Mở liên kết mời",
