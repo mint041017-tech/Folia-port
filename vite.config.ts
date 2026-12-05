@@ -189,9 +189,11 @@ export default async function viteConfig(_config: ConfigEnv): Promise<UserConfig
   const buildCommit = normalizeBuildCommit(commitHash);
   // 官方 / 自部署 / 非官方：设置里的版本号、扫码诊断报告和反馈入口都会读它
   // 开发服务器可以用 FOLIA_DEV_BUILD_KIND 钉住（Playwright 用）；vite build 不认这个变量。
-  const buildKind = resolveDevBuildKindOverride(_config.command, process.env) ?? resolveBuildKind(process.env);
+  const buildKind = resolveDevBuildKindOverride(_config.command, process.env) ?? resolveBuildKind(process.env, buildRepo);
 
-  const appVersionLabel = process.env.APP_VERSION_LABEL?.trim() || 'Realeco';
+  // 上游 CI 用 APP_VERSION_LABEL 钉自己的发布线（Realeco / Cielo / Internal），没设变量的构建
+  //（本仓库的安卓打包、本地 dev）就用 Folia 本名。
+  const appVersionLabel = process.env.APP_VERSION_LABEL?.trim() || 'Folia';
   const appReleaseChannel = process.env.APP_RELEASE_CHANNEL?.trim().toLowerCase() || 'realeco';
   const dockerStackVersion = process.env.DOCKER_STACK_VERSION?.trim() || '';
 

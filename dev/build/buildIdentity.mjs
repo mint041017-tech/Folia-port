@@ -51,18 +51,27 @@ export function normalizeBuildCommit(commitHash) {
   return COMMIT_PATTERN.test(value) ? value.toLowerCase() : 'dev';
 }
 
+// 本仓库（Android 移植版）自己的构建也算官方：本地签名打包、本仓库 Actions 都是。
+// 只豁免本仓库——克隆上游在本地构建仍然是非官方，上游仓库保持「Actions 才算官方」不变。
+export const OFFICIAL_ANDROID_REPO = 'mint041017-tech/folia-android';
+
 // 构建类别：
 // - self-hosted：文档里给出的自部署方式——Docker 镜像（gateway.Dockerfile 设了 APP_RELEASE_CHANNEL=docker，
 //   官方 CI 推的镜像也算，因为服务是用户自己托管的）、Vercel、Cloudflare（Pages / Workers Builds）；
-// - official：本仓库 GitHub Actions 构建的（桌面版 release、nightly、canary）；
+// - official：上游仓库的 Actions 构建，或本仓库（Android 版）自己的构建；
 // - unofficial：其余一切——fork 的 CI、本地构建、他人打包。
 // host 是自部署平台（docker / vercel / cloudflare），其他类别为 null。
 // 环境变量能被手动伪造，这个标记防的是「别人打包后把问题反馈到本仓库」，不是防恶意冒充。
-export function resolveBuildKind(env) {
+export function resolveBuildKind(env, buildRepo) {
   if (env.APP_RELEASE_CHANNEL?.trim().toLowerCase() === 'docker') return { kind: 'self-hosted', host: 'docker' };
   if (env.VERCEL === '1') return { kind: 'self-hosted', host: 'vercel' };
   if (env.CF_PAGES === '1' || env.WORKERS_CI === '1') return { kind: 'self-hosted', host: 'cloudflare' };
-  if (env.GITHUB_ACTIONS === 'true' && String(env.GITHUB_REPOSITORY ?? '').trim() === OFFICIAL_BUILD_REPO) {
+  const repo = String(buildRepo ?? env.GITHUB_REPOSITORY ?? '').trim();
+  if (env.GITHUB_ACTIONS === 'true' && repo === OFFICIAL_BUILD_REPO) {
+    return { kind: 'official', host: null };
+  }
+  // 本仓库自己的构建：本地打包（origin 指向本仓库）与本仓库的 Actions。
+  if (repo === OFFICIAL_ANDROID_REPO) {
     return { kind: 'official', host: null };
   }
   return { kind: 'unofficial', host: null };
