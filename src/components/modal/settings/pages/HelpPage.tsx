@@ -25,8 +25,9 @@ import { copyText } from '../../../../utils/system/clipboard';
 
 const REPOSITORY_URL = 'https://github.com/mint041017-tech/folia-android';
 const REPOSITORY_NAME = 'mint041017-tech/folia-android';
-const OFFICIAL_WEBSITE_URL = 'https://github.com/mint041017-tech/folia-android';
-const OFFICIAL_WEBSITE_HOST = 'github.com/mint041017-tech/folia-android';
+// 「官网网址」是 Folia 本身的官方地址：本仓库是移植分发版，官网指回上游原作者仓库。
+const OFFICIAL_WEBSITE_URL = 'https://github.com/chthollyphile/folia-major';
+const OFFICIAL_WEBSITE_HOST = 'github.com/chthollyphile/folia-major';
 const BUILD_KIND = getBuildKind();
 const VERSION_INFO = (__DOCKER_STACK_VERSION__
     ? `${__APP_VERSION_LABEL__} v${__APP_VERSION__} · Stack ${__DOCKER_STACK_VERSION__} · ${__COMMIT_HASH__}`
