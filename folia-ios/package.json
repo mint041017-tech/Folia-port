@@ -1,7 +1,7 @@
 {
   "name": "folia-ios-shell",
   "private": true,
-  "version": "0.8.2-android.531",
+  "version": "0.8.2-android.532",
   "description": "Capacitor iOS shell for Folia. The web assets are built by the parent project (single source), never copied.",
   "scripts": {
     "web": "npm --prefix .. run build:capacitor:ios",

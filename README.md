@@ -5,14 +5,14 @@
 <div align="center">
 <a href="https://trendshift.io/repositories/71740?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-71740" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/71740" alt="chthollyphile%2Ffolia-major | Trendshift" width="250" height="55"/></a>
 
-# Folia for Android
+# Folia for Android / iOS
 
 Lyrics Reimagined // 辞曲新境
 
 简体中文 | [English](README.en.md)
 
-[![GitHub release](https://img.shields.io/github/v/release/mint041017-tech/folia-android?label=release)](https://github.com/mint041017-tech/folia-android/releases)
-[![GitHub stars](https://img.shields.io/github/stars/mint041017-tech/folia-android?style=social)](https://github.com/mint041017-tech/folia-android/stargazers)
+[![GitHub release](https://img.shields.io/github/v/release/mint041017-tech/Folia-port?label=release)](https://github.com/mint041017-tech/Folia-port/releases)
+[![GitHub stars](https://img.shields.io/github/stars/mint041017-tech/Folia-port?style=social)](https://github.com/mint041017-tech/Folia-port/stargazers)
 <!-- ALL-CONTRIBUTORS-BADGE:START - Do not remove or modify this section -->
 [![All Contributors](https://img.shields.io/badge/all_contributors-35-orange.svg?style=flat-square)](CONTRIBUTORS.md)
 <!-- ALL-CONTRIBUTORS-BADGE:END -->
@@ -24,11 +24,11 @@ Lyrics Reimagined // 辞曲新境
 </div>
 
 > [!IMPORTANT]
-> **本仓库是 Folia 的非官方 Android 移植 fork，由岁禾（Suihe）维护，与上游作者无关。**
+> **本仓库是 Folia 的非官方 Android / iOS 移植 fork，由岁禾（Suihe）维护，与上游作者无关。**
 >
 > - 上游项目：[chthollyphile/folia-major](https://github.com/chthollyphile/folia-major)
 > - Android 移植基础：[whycfawa/folia-android](https://github.com/whycfawa/folia-android)（本仓库在其 0.8.2-android.522 基础上继续维护）
-> - 本仓库基于上游项目进行 Android 移植和维护，包含 Capacitor Android 容器、平台桥、后台播放、锁屏媒体控制与本地音乐等 Android 功能。
+> - 本仓库基于上游项目进行 Android 与 iOS 移植和维护：Android 侧是 Capacitor Android 容器、平台桥、后台播放、锁屏媒体控制与本地音乐；iOS 侧是 Capacitor iOS 壳与 Swift 版原生插件，能力对齐安卓，音源少 YouTube Music 与洛雪两家。
 > - 本仓库仍按上游项目的 **AGPL-3.0** 许可证发布，第三方组件与许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 
 ## 项目简介
@@ -39,7 +39,7 @@ Folia是一个以全屏沉浸式歌词播放为核心的在线音乐播放器，
 ## 快速下载
 
 > [!TIP]
-> - **GitHub**：[Latest Release](https://github.com/mint041017-tech/folia-android/releases)
+> - **GitHub**：[Releases](https://github.com/mint041017-tech/Folia-port/releases)（Android 正式包；iOS 是未签名包，放在预发布里）
 
 ## 本版本的特性
 
@@ -65,6 +65,13 @@ Folia是一个以全屏沉浸式歌词播放为核心的在线音乐播放器，
 
 - 正式包使用独立 keystore 签名（30 年有效期），后续版本可覆盖安装
 - 版本号与提交哈希写入帮助页「版本」信息，构建来源带「非官方构建」标记，问题反馈请到本仓库
+
+**iOS 移植（新增）**
+
+- `folia-ios/` 是 Capacitor iOS 壳，web 资源仍取自根目录的 `dist`（单源，不复制 `src/`）；Swift 版 FoliaNative 插件按能力拆成 cookie / HTTP、锁屏与线控、本地音乐导入、系统能力、汽水音频解密、分析模型六块
+- 后台音频、安全区适配、iOS 外壳设置分组与手机渲染默认值已接好；音源与安卓共用同一份注册表，少 YouTube Music 与洛雪
+- 智能节拍与分轨模型在 iOS 可用：支持线上镜像下载与本地导入，落盘前做 SHA-256 校验
+- 分发为未签名 `.ipa`：`xcodebuild` 以 Release 出包后压成 Payload，安装前需自行签名
 
 ## 展示
 
@@ -170,6 +177,7 @@ Vercel 与 Cloudflare 上的 QQ 音乐不再需要额外部署一个常驻 API �
 - **Arch Linux**: 可通过 AUR 获取 [folia-major-bin](https://aur.archlinux.org/packages/folia-major-bin)。
 - **Flatpak**: 社区提供的第三方 flatpak，详情见 [Flatpark](https://flatpark.org/apps/top.izuna.foliamajor/)。
 - **Android**: 社区第三方移植版见下方 [移动端](#移动端)。
+- **iOS**: 未签名安装包见下方 [iOS](#ios未签名安装包)，需自行签名后安装。
 
 > [!IMPORTANT]
 > 如果国内网络从 GitHub Releases 下载较慢，可以使用 [夸克网盘](https://pan.quark.cn/s/6e4c6fa3bc6f) 或 [百度云](https://pan.baidu.com/s/1f0x3g-8PMcNCO-TJ5z1rPw?pwd=flia) 下载。网盘链接仅提供 Windows 与 Apple silicon 的正式版安装包.
@@ -183,6 +191,19 @@ Vercel 与 Cloudflare 上的 QQ 音乐不再需要额外部署一个常驻 API �
 
 Linux 包、Wayland / Hyprland 遥控窗和桌面端细节见 [技术与开发说明](docs/technical.md)。
 
+### iOS（未签名安装包）
+
+iOS 走 Capacitor 壳：`folia-ios/` 只放壳，`ios/` 工程和 `cap sync` 都在这个目录里跑，web 资源永远是根目录 `dist` 的产物。完整步骤见 [folia-ios/README.md](folia-ios/README.md)。
+
+| 项 | 说明 |
+| --- | --- |
+| 安装包 | Releases 预发布里的 `Folia-iOS-<版本>-unsigned.ipa`，未签名，需用 AltStore / Sideloadly / TrollStore 等工具自行签名后安装 |
+| 系统要求 | iOS 16 及以上 |
+| 构建环境 | Xcode 27 + Node 24（Capacitor 9）：`npm run build:capacitor:ios` 出 web 包，`cd folia-ios && npm run cap:sync` 同步，再用 `xcodebuild` 以 Release 出未签名包 |
+| 音源 | 与安卓共用同一份注册表，少 YouTube Music 与洛雪；网易云、酷狗、QQ、波点、Spotify、汽水、Apple Music、FnMusic 都有 |
+| 已实现 | 后台音频、锁屏 / 线控、本地音乐导入、汽水加密曲目解密、智能节拍与分轨模型、安全区适配 |
+| 验证状态 | 模拟器启动与原生方法已通过；真机上的在线搜索播放、锁屏封面、文件导入和汽水曲目仍待验证 |
+
 ### 移动端
 
 | 方式 | 说明 |
@@ -190,6 +211,7 @@ Linux 包、Wayland / Hyprland 遥控窗和桌面端细节见 [技术与开发�
 | **PWA（推荐）** | 部署 Web 版本或自托管版本后，在 Chrome for Android / iOS Safari 中将网页添加到主屏幕，即可作为 PWA 应用使用。 |
 | **社区移植版（Android）** | [folia-ce/folia-sonnet](https://github.com/folia-ce/folia-sonnet) · [whycfawa/folia-android](https://github.com/whycfawa/folia-android) |
 | **自行打包（Android）** | 有一定技术基础的用户可以用 Capacitor 将 Web 版本打包为可安装的 APK，参考示范仓库 [chthollyphile/folia-sonnet](https://github.com/chthollyphile/folia-sonnet)。 |
+| **iOS（本仓库）** | 未签名 `.ipa`，见 [iOS](#ios未签名安装包)，需自行签名后安装。 |
 > [!NOTE]
 > 模组系统是实验性功能，node模组在移动版不可用，默认关闭，需要在「设置 → 模组 → 模组系统」中开启。
 
