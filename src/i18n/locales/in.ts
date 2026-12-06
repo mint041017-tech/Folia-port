@@ -5705,6 +5705,7 @@ export default {
     "colorOsLyricsInactive": "Nonaktif",
     "colorOsLyricsInactiveDesc": "Perangkat ini tidak terdeteksi sebagai ColorOS 16+, sehingga jalur ini tetap mati.",
     "settingsHeadingAndroid": "Shell Android",
+    "settingsHeadingIOS": "iOS shell",
     "modelBeatThis": "Model ketukan Beat This!",
     "modelHtdemucs": "Model stem HTDemucs",
     "modelInstalled": "Sudah diunduh",

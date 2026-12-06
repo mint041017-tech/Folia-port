@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 import { useAndroidLayoutSettingsStore } from '../../../../stores/useAndroidLayoutSettingsStore';
 import { IS_ANDROID_WEBVIEW } from '../../../../utils/platform';
+import { isCapacitorIOS } from '../../../../platform/runtime';
 import type { AppLanguagePreference } from '../../../../i18n/config';
 import { useAudioSettingsStore } from '../../../../stores/useAudioSettingsStore';
 import { usePlayerChromeSettingsStore } from '../../../../stores/usePlayerChromeSettingsStore';
@@ -28,6 +29,7 @@ const UPDATE: SettingsGroupDef = { id: 'updateCheck', titleKey: 'options.updateC
 const PONDER: SettingsGroupDef = { id: 'ponderHints', titleKey: 'options.ponderHints' };
 // Android 外壳：只有 Capacitor WebView 里这些开关才有意义（桌面上整组不渲染）。
 const ANDROID_SHELL: SettingsGroupDef = { id: 'androidShell', titleKey: 'options.settingsHeadingAndroid' };
+const IOS_SHELL: SettingsGroupDef = { id: 'iosShell', titleKey: 'options.settingsHeadingIOS' };
 
 const O = {
     language: option(LANGUAGE, 'appLanguage', 'options.appLanguage'),
@@ -149,9 +151,12 @@ const GeneralPage: React.FC = () => {
                         <Toggle checked={openPlayerOnLaunch} onChange={onToggleOpenPlayerOnLaunch} />
                     </Row>
                 )}
-                <Row option={O.titlebarButtons} hint={t('options.alwaysShowMainWindowTitlebarDesc')}>
-                    <Toggle checked={titlebarButtons} onChange={setTitlebarButtons} />
-                </Row>
+                {/* 最小化 / 最大化 / 关闭是桌面窗口的东西，安卓和 iOS 外壳里都没有。 */}
+                {!IS_ANDROID_WEBVIEW && !isCapacitorIOS() && (
+                    <Row option={O.titlebarButtons} hint={t('options.alwaysShowMainWindowTitlebarDesc')}>
+                        <Toggle checked={titlebarButtons} onChange={setTitlebarButtons} />
+                    </Row>
+                )}
             </Group>
 
             {/* Android 外壳：与上游设置页同一套 Group/Row 控件，桌面上整组不渲染。 */}
@@ -183,6 +188,17 @@ const GeneralPage: React.FC = () => {
                             />
                         </Row>
                     )}
+                </Group>
+            )}
+            {/* iOS 外壳：只放两端语义相同的两项（常亮走 isIdleTimerDisabled，手机适配只是 CSS 属性）；方向锁定依赖安卓的窗口设置，iOS 不列。 */}
+            {isCapacitorIOS() && (
+                <Group def={IOS_SHELL}>
+                    <Row option={O.androidKeepScreenOn} hint={t('options.keepScreenOnDesc')}>
+                        <Toggle checked={keepScreenOnEnabled} onChange={setKeepScreenOnEnabled} />
+                    </Row>
+                    <Row option={O.androidPhoneFit} hint={t('options.phoneFitDesc')}>
+                        <Toggle checked={phoneFitEnabled} onChange={setPhoneFitEnabled} />
+                    </Row>
                 </Group>
             )}
             {(isElectron || IS_ANDROID_WEBVIEW) && (

@@ -5693,6 +5693,7 @@ export default {
     "colorOsLyricsInactive": "Inactive",
     "colorOsLyricsInactiveDesc": "This device was not detected as ColorOS 16+, so this channel stays off.",
     "settingsHeadingAndroid": "Android shell",
+    "settingsHeadingIOS": "Lớp vỏ iOS",
     "modelBeatThis": "Mô hình nhịp Beat This!",
     "modelHtdemucs": "Mô hình tách âm HTDemucs",
     "modelInstalled": "Đã tải",

@@ -10,12 +10,12 @@
 // 这里在安卓上把压缩打开：后处理在 1x 纹理上算完再拉伸到画布，网点与细字的锐度略降，
 // 换来整条链的填充率。桌面端保持上游默认。
 
-import { isCapacitorAndroid } from '../platform/runtime';
+import { isCapacitorAndroid, isCapacitorIOS } from '../platform/runtime';
 import { DEFAULT_TEMPERA_TUNING, type TemperaTuning } from '../types';
 
 /** 后处理纹理压缩的默认值：安卓上打开，其它运行时跟随上游默认。 */
 export const temperaPostProcessCompressionDefault = (): boolean =>
-    DEFAULT_TEMPERA_TUNING.postProcessTextureCompression || isCapacitorAndroid();
+    DEFAULT_TEMPERA_TUNING.postProcessTextureCompression || isCapacitorAndroid() || isCapacitorIOS();
 
 /** 凝彩参数的完整默认值，按平台调整过。 */
 export const resolveTemperaTuningDefaults = (): TemperaTuning => ({

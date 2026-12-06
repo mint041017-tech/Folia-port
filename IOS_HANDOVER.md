@@ -181,3 +181,32 @@ xcrun simctl boot <iPhone 18 Pro> && xcrun simctl install <udid> DerivedData/...
 **仍未验证（需要人或真机）**：① 搜索 → 播放 → 歌词的端到端（`httpRequest`）；② 锁屏 / 控制中心按钮与封面；③ 文件选择器导入后能否播放（`_capacitor_file_` 地址在 `<audio>` 上的表现）；④ 汽水加密曲目；⑤ §6.1 后台音频两个判定点。
 
 **未做（按 §6 优先级）**：Spotify 登录（`ASWebAuthenticationSession`）、Apple Music（需开发者 token，MusicKit 的曲目 URL 不依赖 WebView cookie）、诊断面板里的帧率 / 崩溃信息在 iOS 恒为空。
+
+### 8.2 第三轮（`0.8.2-android.526` / `versionCode 564`）：UI 审查、功能核对、性能
+
+**修掉的**
+
+| 问题 | 改动 | 位置 |
+|---|---|---|
+| 内容压到状态栏和 Home 条底下（安卓的 WebView 本来就在状态栏下面，上游没有任何顶部留白） | 把 WebView 收进窗口安全区；窗口底色黑、状态栏浅色文字 | `FoliaViewController.viewDidLayoutSubviews`（`FoliaNativePlugin.swift`） |
+| 设置里找不到「屏幕常亮」「手机适配」 | 新增「iOS 外壳」分组（两项；方向锁定依赖安卓窗口设置，不列） | `GeneralPage.tsx`、i18n `settingsHeadingIOS`（en / zh-CN / in / vi） |
+| iOS 上显示桌面专属的「Always Show Window Control Buttons」 | 原生壳（安卓 ∪ iOS）不渲染 | `GeneralPage.tsx` |
+| 「屏幕常亮」在 iOS 上不生效：代码只找 `FoliaNative`，iOS 的实现叫 `FoliaSystem` | 两个插件名都认 | `androidKeepScreenOn.ts` |
+| 安卓为手机降档的两个渲染默认值没覆盖 iOS | iOS 同样取 `balanced` 渲染质量、开启纹理压缩 | `lumiereTuningDefaults.ts`、`temperaTuningDefaults.ts` |
+
+**审查后没改（需要维护者定）**
+
+- Bravais 墙式界面在手机宽度下不适配：导航条横在屏幕中间、内容墙左右被裁。这是上游 `bravaisFrame.ts` 按帧计算的几何，手机适配的 CSS 管不到它；Grid 界面有完整的紧凑手机布局。安卓上是一样的表现，没有另开一套。
+- 手机适配在 iOS 上默认关闭（与安卓、与设置文案一致）。设置 → 常规 → iOS 外壳里可以开。
+
+**功能完整性（对照安卓逐个门禁核对）**
+
+- 可用：在线平台、本地文件导入、汽水解密、锁屏控制、常亮、分享 / 导出、诊断报告。
+- **iOS 没有**：智能节拍 / 鼓点 / 分轨调音台 / 智能动感——它们依赖模型权重，安卓经 `FoliaAnalysisModels` 插件下载或导入，iOS 没有对应插件，`modelCanRun` 恒为否。这是 iOS 和安卓之间最大的一处功能差。
+- 不适用：模组市场、ColorOS 歌词、应用内更新（APK）、帧率 / 崩溃诊断。
+
+**性能**：模拟器 iPhone 18 Pro 上冷启动约 12 秒到首页可交互，空闲时 App 进程约 300 MB、WebView 内容进程约 430 MB。这是模拟器数字，真机需要重测；本轮没有做 JS 侧的优化，只改了上面的两个渲染默认值。
+
+**验证**：`tsc` 无新增报错；`vitest` i18n、常亮、store 契约 116 项通过；`dedicatus` 与上一版相比无新增问题（19 → 19，均为既有）；`xcodebuild`（iphonesimulator）通过；模拟器实拍确认状态栏、Home 条不再压内容。**未做独立子代理审查**（当前会话派不出子代理）。
+
+**手机宽度截图脚本**：`test/manual/iosViewportAudit.mts`。在 `vite preview` 下用 390×844 视口逐页截图，`AUDIT_IOS=1` 时假装在 iOS 壳里（伪造 `webkit.messageHandlers.bridge`，每个原生调用回空结果），可以不装 App 就看 iOS 的门禁效果。运行它需要一个能把 `.mts` 跑起来的 Vite SSR runner，本轮用的是临时脚本，已删除。

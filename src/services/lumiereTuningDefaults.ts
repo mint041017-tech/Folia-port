@@ -9,7 +9,7 @@
 // 所以歌词保持清晰，降的只是低频的柔光与烟雾。但默认没有选它。这里在安卓上默认降到 balanced，
 // 桌面端保持上游默认。
 
-import { isCapacitorAndroid } from '../platform/runtime';
+import { isCapacitorAndroid, isCapacitorIOS } from '../platform/runtime';
 import {
     DEFAULT_LUMIERE_TUNING,
     type LumiereRenderQuality,
@@ -18,7 +18,7 @@ import {
 
 /** 绘光画质的默认值：安卓上降到 balanced，其它运行时跟随上游默认。 */
 export const lumiereRenderQualityDefault = (): LumiereRenderQuality =>
-    isCapacitorAndroid() ? 'balanced' : DEFAULT_LUMIERE_TUNING.renderQuality;
+    (isCapacitorAndroid() || isCapacitorIOS()) ? 'balanced' : DEFAULT_LUMIERE_TUNING.renderQuality;
 
 /** 绘光参数的完整默认值，按平台调整过。 */
 export const resolveLumiereTuningDefaults = (): LumiereTuning => ({

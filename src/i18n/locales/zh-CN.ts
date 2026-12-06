@@ -5705,6 +5705,7 @@ export default {
     "colorOsLyricsInactive": "未启用",
     "colorOsLyricsInactiveDesc": "当前设备未被识别为 ColorOS 16+，这条通道不会启动。",
     "settingsHeadingAndroid": "安卓外壳",
+    "settingsHeadingIOS": "iOS 外壳",
     "modelBeatThis": "Beat This! 节拍模型",
     "modelHtdemucs": "HTDemucs 分轨模型",
     "modelInstalled": "已下载",

@@ -463,6 +463,34 @@ public class FoliaViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(FoliaQishuiAudioPlugin())
         super.capacitorDidLoad()
     }
+
+    /// 安卓的 WebView 本来就在状态栏下面，上游因此没有任何顶部安全区留白；iOS 上 Capacitor 把 WebView 铺满整屏，
+    /// 首页、导航条和播放条都会压到状态栏和 Home 条底下。这里把 WebView 收进窗口的安全区里，露出的一条是窗口底色（黑）。
+    /// 安全区取自 window 而不是 view：view 就是 WebView，改了它的 frame 之后它自己的 safeAreaInsets 会变成 0，
+    /// 再读就会在“收进去 / 铺满”之间来回跳。
+    open override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        guard let webView, let window = view.window else { return }
+        let insets = window.safeAreaInsets
+        let top = insets.top
+        let bottom = max(insets.bottom, 0)
+        guard top > 0 || bottom > 0 else { return }
+        let bounds = window.bounds
+        let target = CGRect(
+            x: bounds.minX,
+            y: bounds.minY + top,
+            width: bounds.width,
+            height: max(bounds.height - top - bottom, 1)
+        )
+        if webView.frame != target {
+            webView.frame = target
+        }
+        // 露出来的状态栏和 Home 条用窗口底色填：应用是暗色的，这里跟着黑，状态栏文字用浅色。
+        window.backgroundColor = .black
+        window.overrideUserInterfaceStyle = .dark
+    }
+
+    open override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
 }
 
 /// 决策 4（后台音频走 WebView）的硬性约束：整个生命周期保持 `.playback` 音频会话活跃，

@@ -5705,6 +5705,7 @@ export default {
     "colorOsLyricsInactive": "Inactive",
     "colorOsLyricsInactiveDesc": "This device was not detected as ColorOS 16+, so this channel stays off.",
     "settingsHeadingAndroid": "Android shell",
+    "settingsHeadingIOS": "iOS shell",
     "modelBeatThis": "Beat This! beat model",
     "modelHtdemucs": "HTDemucs stem model",
     "modelInstalled": "Downloaded",
