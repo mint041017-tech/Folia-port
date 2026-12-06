@@ -29,6 +29,7 @@ import { requestYtmOnAndroid } from '../ytm/android/ytmAndroidBridge';
 import { androidBridgeBase, installAndroidBridgeFetch } from './androidBridgeFetch';
 import { registerFoliumWebSource, unregisterFoliumWebSource } from './foliumWebSource';
 import { registerLxMusic, unregisterLxMusic } from './androidLx';
+import { IOS_EXCLUDED_SOURCE_IDS } from './iosSourceFilter';
 import builtinModPackages from 'virtual:folia-builtin-mods';
 import { readBuiltinModEnabled } from '../../../mods/android/androidModPrefs';
 
@@ -248,24 +249,32 @@ const modIdOfSource = new Map<string, string>(
 );
 
 /**
- * 把安卓带的平台注册进宿主；一个平台注册失败不拖累别的：安卓这边的失败只该让它自己那个音源不可用。
+ * 把原生壳带的平台注册进宿主；一个平台注册失败不拖累别的：失败只该让它自己那个音源不可用。
  * 在模组窗口里关掉的内置音源模组这一轮不注册（下一次启动也不会）。
+ * `installAndroidBridgeFetch` 是「经原生桥发请求」的那一层，安卓与 iOS 共用，名字是它最早的出处。
+ * iOS 这一轮少带哪两个平台，看同目录的 iosSourceFilter.ts（决策：那两个不上 iOS）。
  */
-export const registerAndroidSources = (): string[] => {
+const registerSources = (target: 'android' | 'ios'): string[] => {
     installAndroidBridgeFetch();
     const ids: string[] = [];
     for (const [id, register] of ANDROID_SOURCE_REGISTRARS) {
+        if (target === 'ios' && IOS_EXCLUDED_SOURCE_IDS.has(id)) continue;
         const modId = modIdOfSource.get(id) ?? id;
         // 这个内置音源模组在模组窗口里是不是开着（没记录就是开着）。
         if (!readBuiltinModEnabled(modId)) continue;
         try {
             ids.push(...register());
         } catch (error) {
-            console.warn(`[Sources] Android: ${id} could not be registered`, error);
+            console.warn(`[Sources] ${target}: ${id} could not be registered`, error);
         }
     }
     return ids;
 };
+
+export const registerAndroidSources = (): string[] => registerSources('android');
+
+/** iOS 壳：同一份注册表，按 iosSourceFilter.ts 的排除表少带两个平台。 */
+export const registerIOSSources = (): string[] => registerSources('ios');
 
 /**
  * 模组窗口里拨动了某个内置音源模组的开关：把它的音源从宿主上注销（关）或重新注册（开），当场生效。

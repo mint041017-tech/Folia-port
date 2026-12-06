@@ -1,10 +1,22 @@
-// Android-only shim that makes the bundled Folia Bridge API modules believe they
-// are running inside a browser extension while all privileged work is delegated
-// to the native Capacitor plugin.
+// Shim that makes the bundled Folia Bridge API modules believe they are running
+// inside a browser extension while all privileged work is delegated to the native
+// Capacitor plugin. Written for Android first; the iOS shell reuses the same
+// cookie / fetch / message shims because its plugin keeps the same name and methods.
 
 const PAGE_SOURCE = 'folia-web-page';
 const BRIDGE_SOURCE = 'folia-extension-bridge';
 const BRIDGE_VERSION = 'android-0.1.0';
+const BRIDGE_VERSION_IOS = 'ios-0.1.0';
+
+/** The shell this bridge installs into. Both shells use the same plugin name and method set. */
+type BridgeTarget = 'android' | 'ios';
+
+/** What the page sees as the extension id / version (chrome.runtime, FOLIA_BRIDGE_PONG / _READY). */
+const bridgeIdentity = (target: BridgeTarget): { extId: string; version: string } => ({
+  extId: `folia-native-${target}`,
+  version: target === 'ios' ? BRIDGE_VERSION_IOS : BRIDGE_VERSION,
+});
+
 // A hung upstream (one KuGou CDN node that never answers, say) would otherwise hold the page's
 // request open until OkHttp's own 45s read timeout, which is long enough to look like a freeze.
 // AI and image requests call the plugin directly and keep their own longer budgets.
@@ -196,11 +208,12 @@ const serializeBody = async (body: BodyInit | null | undefined): Promise<{
   };
 };
 
-const installCookieShim = (plugin: NativePlugin) => {
+const installCookieShim = (plugin: NativePlugin, target: BridgeTarget) => {
+  const identity = bridgeIdentity(target);
   const chromeObject = ((globalThis as any).chrome ??= {});
   chromeObject.runtime = {
-    id: 'folia-native-android',
-    getManifest: () => ({ version: BRIDGE_VERSION }),
+    id: identity.extId,
+    getManifest: () => ({ version: identity.version }),
   };
   chromeObject.storage = {
     local: {
@@ -491,7 +504,8 @@ const handleApiRequest = async (id: string, payload: Record<string, unknown>) =>
   }
 };
 
-const installMessageBridge = () => {
+const installMessageBridge = (target: BridgeTarget) => {
+  const identity = bridgeIdentity(target);
   window.addEventListener('message', (event) => {
     if (event.source !== window) return;
     const data = event.data as Record<string, any> | null;
@@ -501,8 +515,8 @@ const installMessageBridge = () => {
       postToPage({
         type: 'FOLIA_BRIDGE_PONG',
         ready: true,
-        version: BRIDGE_VERSION,
-        extId: 'folia-native-android',
+        version: identity.version,
+        extId: identity.extId,
       });
       return;
     }
@@ -513,10 +527,10 @@ const installMessageBridge = () => {
   });
 };
 
-export const installNativeAndroidBridge = async (): Promise<void> => {
+const installNativeBridge = async (target: BridgeTarget): Promise<void> => {
   if (typeof window === 'undefined') return;
   const capacitor = (window as any).Capacitor;
-  if (!capacitor?.isNativePlatform?.() && capacitor?.getPlatform?.() !== 'android') return;
+  if (capacitor?.getPlatform?.() !== target) return;
 
   const plugin = getPlugin();
   if (!plugin) {
@@ -524,11 +538,19 @@ export const installNativeAndroidBridge = async (): Promise<void> => {
     return;
   }
 
-  installCookieShim(plugin);
+  const identity = bridgeIdentity(target);
+  installCookieShim(plugin, target);
   installFetchShim(plugin);
-  installMessageBridge();
-  const { installNativePlaybackBridge } = await import('./nativePlaybackBridge');
-  await installNativePlaybackBridge(plugin as any);
+  installMessageBridge(target);
+
+  // 播放控制（锁屏 / 通知栏）目前只有安卓的原生实现：它推 `updatePlaybackState`，由
+  // FoliaPlaybackService 接管通知。iOS 对应的 MPNowPlayingInfoCenter + MPRemoteCommandCenter
+  // 还没写，插件里没有这个方法就不装 —— 页面照常播放，只是暂时没有锁屏控制。
+  const playback = plugin as { updatePlaybackState?: unknown };
+  if (typeof playback.updatePlaybackState === 'function') {
+    const { installNativePlaybackBridge } = await import('./nativePlaybackBridge');
+    await installNativePlaybackBridge(plugin as any);
+  }
 
   // @ts-ignore The bundled extension module is plain JavaScript.
   const module = await import('../nativeBridge/api/folia.js');
@@ -536,8 +558,14 @@ export const installNativeAndroidBridge = async (): Promise<void> => {
   postToPage({
     type: 'FOLIA_BRIDGE_READY',
     ready: true,
-    version: BRIDGE_VERSION,
-    extId: 'folia-native-android',
+    version: identity.version,
+    extId: identity.extId,
   });
   flushQueuedRequests();
 };
+
+/** Android 壳的入口：替换 fetch、模拟扩展的 chrome.cookies / chrome.storage。 */
+export const installNativeAndroidBridge = (): Promise<void> => installNativeBridge('android');
+
+/** iOS 壳的入口。同一个插件名与方法集，只换平台标识与版本串。 */
+export const installNativeIOSBridge = (): Promise<void> => installNativeBridge('ios');

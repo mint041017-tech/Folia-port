@@ -1,0 +1,124 @@
+# iOS 移植交接报告（Windows 侧已完成部分）
+
+日期：2026-12-05　适用仓库：`C:\Users\Administrator\Desktop\Folia-port\folia-android`（本文件与 `IOS_PORT_PLAN.md`、`folia-ios/` 都在这个仓库里，随分支一起提交）　分支：`perf/capacitor-9`
+设计文档：[IOS_PORT_PLAN.md](./IOS_PORT_PLAN.md)（§0 决策、§6 风险、§10 阶段都在这份里）
+
+---
+
+## 0. 一句话
+
+Windows 上能做到"不碰 Xcode 也能做完"的那部分已经做完并验证过了：**iOS 构建目标能出包、平台判定不再把 iOS 当安卓、iOS 走自己的音源注册与原生桥入口（带排除表）、`folia-ios/` 壳工程已建好**。剩下的是只能在 Mac 上做的事（Swift 插件、xcodeproj、签名、真机验证），下面按接手顺序列清楚了。
+
+---
+
+## 1. 边界：这台机器能做什么、不能做什么
+
+| 能做（已在 Windows 验证） | 不能做（必须 macOS） |
+|---|---|
+| TS/JS 改造、`npm run typecheck`、`npm run dedicatus`、`vitest` | `npx cap add ios`、`pod install`、`xcodebuild`、真机/模拟器 |
+| `npm run build:capacitor:ios` 产出 iOS 用的 web 包（已验证 303 个资源 / 23.84 MB） | Swift / Objective-C 编写与调试 |
+| 桥接层与音源注册表的结构性改造、单元测试 | Info.plist / 权限 / 签名 / TestFlight 或侧载 |
+
+硬门槛：Capacitor 9 要求 **Xcode 27 / iOS 16+ 模拟器运行时 / Node 24**；当前工程是 Java 21 + Gradle 9.8.2 + SDK 37 + NDK 28 的纯 Windows 链路，iOS 是另一条平行链路，不能共用。
+
+---
+
+## 2. 本次落地的改动（版本 `0.8.2-android.523` / `versionCode 561`）
+
+| # | 文件 | 改了什么 | 为什么 |
+|---|---|---|---|
+| 1 | `src/platform/runtime.ts` | 重写：`isCapacitorAndroid()` 只认 `getPlatform() === 'android'`；新增 `isCapacitorIOS()` | **原实现是 bug**：`isNativePlatform() === true` 在 iOS 上也为真，导致 iOS 壳会跑全部安卓专属逻辑（原生桥、MediaStore 扫描、前台服务、模组市场） |
+| 2 | `src/services/nativeAndroidBridge.ts` | `installNativeAndroidBridge` 抽成 `installNativeBridge(target)`；新增 `BridgeTarget` / `bridgeIdentity(target)`，`installCookieShim(plugin, target)` 与 `installMessageBridge(target)` 的 `chrome.runtime.id`/`version`、PONG/READY 的 `extId`/`version` 都由它取值；新增 `BRIDGE_VERSION_IOS`；导出 `installNativeIOSBridge()`；播放桥改成"插件有 `updatePlaybackState` 才装" | iOS 与安卓公用**同一份** cookie / fetch / message shim，只换平台标识与版本串。不去复制一份（复制就等于 fork 上游逻辑） |
+| 3 | `src/services/onlineMusic/web/iosSourceFilter.ts` | 新增 6 行：`IOS_EXCLUDED_SOURCE_IDS = Set(['ytm','lxmusic'])` | 决策⑤（不支持 YTM、不移植洛雪）。把排除表外置，`androidSources.ts` 的注册表形态与安卓保持**逐字一致**，减少每次并上游的冲突 |
+| 4 | `src/services/onlineMusic/web/androidSources.ts` | `registerAndroidSources` 抽成 `registerSources(target)`，循环里按排除表跳过；导出 `registerIOSSources()` | 同上。日志前缀由 `Android:` 改成 `${target}:` |
+| 5 | `src/bootstrap.tsx` | 注册分支改为 安卓 → iOS → web 三分支 | 不接 iOS 就会掉到 `registerWebSources()`（桌面/网页那条），iOS 上要的是原生桥那条 |
+| 6 | `src/index.tsx` | `isCapacitorIOS() ? installNativeIOSBridge() : installNativeAndroidBridge()` | 桥的总开关 |
+| 7 | `package.json` | 新增 `build:capacitor:ios`（**只出 web 包**）；版本 `.522 → .523` | iOS 构建必须**跳过** `node dev/android/lxSandboxAsset.mjs`（那个脚本只往 `android/app/src/main/assets/` 拷洛雪沙箱，iOS 不移植洛雪，跑了反而把安卓资产带进去） |
+| 8 | `android/app/build.gradle` | `versionCode 560 → 561` | 项目规则：任何可交付改动都要递增 |
+| 9 | `test/unit/onlineMusic/platformNamePlaces.ts` | 登记新文件：`ytm: 1, lxmusic: 1` | `omniArchitecture.test.ts` 靠这份清单核对"平台名有没有跑到平台目录外" |
+| 10 | `test/unit/platform/runtime.test.ts`（新增） | 3 例：两壳按平台名区分；只有 `isNativePlatform()` 时不判成安卓；浏览器/无 Capacitor/无 window 都为 false | 这是回归测试。这个 bug 一旦被改回来，iOS 又会去跑安卓专属逻辑，而合并时最容易顺手改回去（AGENTS.md 明确要求"补一条能抓住它的测试"） |
+| 11 | `test/unit/services/nativeBridgePlatformGating.test.ts`（新增） | 4 例：iOS 壳里调安卓入口是空操作、安卓壳里调 iOS 入口是空操作、没有原生壳两者都不装、**安卓壳里调安卓入口确实装上（fetch 被替换 + `chrome.runtime.id === 'folia-native-android'`）** | 两个入口只差"接受的平台"，装错就是对着不存在的插件 API 发请求；第 4 例防"把门禁改成永不通过也照样绿" |
+| 12 | `folia-ios/`（新增目录，在仓库内） | Capacitor 壳工程：`package.json`（@capacitor/core·ios·cli 9.1.0、splash-screen 9.0.2、status-bar 9.0.2、filesystem 9.0.0）、`capacitor.config.json`（`webDir: "../dist"`、appId `top.izuna.foliamajor`）、`README.md`（Mac 上的步骤）、`.gitignore` | JS 单源：壳只负责容器，web 资源始终来自仓库根的 `dist/`，不存在第二份 `src/`。`cap add ios` / `cap sync ios` 都在这个目录里跑，避免污染根目录的 `android/` 工程 |
+
+### 关键设计取舍
+
+- **JS 单源**：`folia-ios/` 只放 Capacitor 壳，`capacitor.config` 的 `webDir` 指向 `../dist`。不复制 `src/`。
+- **不新建 `iosSources.ts`**：音源注册表只有一份，iOS 只是"少两家"。否则表一变就要改两处，违反"一个平台的规则只写一份"。
+- **桥门面复用而不是复制**：`nativeAndroidBridge.ts` 保留文件名（改名会牵动 test/unit、doc 与上游对照），但内部已平台无关；这也是 §4 里"JS 业务层改动量小"能成立的原因。
+
+---
+
+## 3. 验证记录（可复现）
+
+```
+npm run typecheck      # 仅 2 条既有报错，见 §4.1
+npm run dedicatus      # 19 条 error，与 HEAD 完全一致（stash 对照过）
+npm run build:capacitor:ios   # ✓ built in 8.09s → dist/ 303 个资源 23.84 MB
+npx vitest run test/unit/services/nativeAndroidBridge.test.ts \
+               test/unit/services/nativeBridgePlatformGating.test.ts \
+               test/unit/services/androidBridgeProxy.test.ts \
+               test/unit/platform/runtime.test.ts \
+               test/unit/onlineMusic/omniArchitecture.test.ts \
+               test/unit/mod-system/androidModUninstall.test.ts \
+               test/unit/stores/storeContract.test.ts \
+               test/unit/mod-system
+```
+
+- `nativeAndroidBridge`（5 例）/ `nativeBridgePlatformGating`（4 例）/ `runtime`（3 例）/ `androidBridgeProxy` / `androidModUninstall` / `storeContract` / `test/unit/mod-system`：**通过**。
+- `omniArchitecture`：仍失败 17 条，**全部是 HEAD 既有**（含 `androidSources.ts` 的 bodian 14/11、qishui 12/10、appleMusic 17/16、lxmusic 3/0）；本次新增 **0 条**。
+- `foliumServicesBoundary`（D114，2 条）：**HEAD 上同样失败**（已用 `git stash push -u` 验证），与本次改动无关。
+- **lint 未能运行**：`dev/dedicatus/lint/node_modules` 不存在，`npm run lint:install` 报 `npm error code EALLOWREMOTE`（"Fetching non-root packages of type remote have been disabled"）——本机无 npm registry 访问。已人工核过格式：所有改动文件 CR=0、LF、末尾有换行；`nativeAndroidBridge.ts` 保持它原本的 2 空格缩进，其余 4 空格单引号。
+- 环境提示：本会话跑 vitest 必须在 danger-full-access 下，否则 `vite.config.ts` 加载时 `spawn EPERM`。
+- `folia-ios/package.json` 里钉的 5 个版本已逐个对 registry 核过存在：`@capacitor/core@9.1.0`、`@capacitor/cli@9.1.0`、`@capacitor/ios@9.1.0`（当前 `latest`）、`@capacitor/filesystem@9.0.0`、`@capacitor/splash-screen@9.0.2`、`@capacitor/status-bar@9.0.2`；与 `folia-android` 已用的版本一致。
+
+---
+
+## 4. 已知既有问题（**不是本次引入**，需维护者定夺，我没有顺手改）
+
+1. **typecheck 2 条 `TS2554`**：`test/unit/buildIdentity.test.ts(78,37)` 与 `vite.config.ts(192,112)` 都按 2 个参数调 `resolveBuildKind`，但 `dev/build/buildIdentity.mjs:64` 定义只收 1 个参数（`export function resolveBuildKind(env)`）。最近三次提交都在改"非官方构建"标记，属于那次改动的残留。改法二选一：给定义补第二个参数，或把两处调用改回 1 个参数。
+2. **`omniArchitecture.test.ts` 的 `platformNamePlaces` 快照没随合并更新**：`androidSources.ts` 等 13 个文件共 17 行超限。要么重新生成清单，要么逐个把平台的取名移回 `sources/<id>/`。属另一件事，单独一版做。
+3. **`foliumServicesBoundary` D114 2 条失败**（folium services 边界：碰了 app store 与主窗口宿主层、多建了 zustand store）。
+4. **`npm run dedicatus` 19 条 error**，集中在 `androidLx/backend.ts`、`androidLx/index.ts`、`utils/buildDiagnosticReport.ts`、`stores/useDesktopSettingsStore.ts`（D131/D102/D307）。
+5. **lint 环境装不上**（无 registry 访问），本机无法验证 ESLint。
+
+一句话：这四条是分支当前的红灯，和 iOS 移植无因果关系，但会淹没 iOS 的真实回归——建议在 Mac 上接手前先用一版单独清掉，否则以后 iOS 改动混在里面分不清。
+
+---
+
+## 5. Mac 上接手后的第一步（按顺序）
+
+1. 在仓库根（`folia-android/`）`npm i && npm run lint:install && npm run lint`（先把 §4 的红灯弄清楚）
+2. 在仓库根 `npm run build:capacitor:ios` → 产出 `dist/`（iOS 壳的 web 资源就是它）
+3. `cd folia-ios && npm i && npx cap add ios`（生成 `folia-ios/ios/`，App ID 用 `top.izuna.foliamajor`，`webDir` 已在 `folia-ios/capacitor.config.json` 指向 `../dist`）
+4. 保持在上一步的 `folia-ios/` 目录：`npm run cap:sync`（= `npm run web` 先 build，再 `cap sync ios`，把 `../dist` 拷进 `folia-ios/ios/App/App/public/`）
+5. `folia-ios/ios/App/App/Info.plist` 加：`UIBackgroundModes: [audio]`；若用本地 HTTP 音频流再加 `NSAppTransportSecurity → NSAllowsLocalNetworking = true`
+6. 在 `folia-ios/ios/App/` 下写 Swift 版 `FoliaNative` 插件，**7 个方法，签名照抄** `src/services/nativeAndroidBridge.ts` 里的 `type NativePlugin`：`cookiesGetAll` / `cookiesGetBatch` / `cookiesGet` / `cookiesSet` / `cookiesRemove` / `cookiesRemoveBatch` / `httpRequest`（`httpRequest` 返回 `{status, headers?, bodyBase64?}`，用 `URLSession`）
+   - ⚠️ **插件 JS 名必须是 `FoliaNative`**（`@objc(FoliaNativePlugin) public class FoliaNativePlugin: CAPPlugin, CAPBridgedPlugin`，`var jsName: String { "FoliaNative" }`）：`getPlugin()` 是按 `window.Capacitor.Plugins.FoliaNative` 取的，名字不对桥就整体不装（只在控制台留一条 `[FoliaNative] plugin missing`）。
+   - ⚠️ **不要**给 iOS 插件加 `updatePlaybackState`，除非同时把 `MPNowPlayingInfoCenter` / `MPRemoteCommandCenter` 那套写完——`installNativeBridge` 是"插件有这个方法才装播放桥"，加了却不实现会在锁屏推送时反复报错。
+   - ⚠️ `WKHTTPCookieStore`（WKWebView）与 `HTTPCookieStorage`（URLSession）是**两个罐**，必须双向同步，否则扫码登录后原生请求不带登录态（安卓上 CookieManager 是同一个罐，所以安卓没有这层代码）
+7. P0 先测 §6.1 的两个判定点（后台 30 分钟不掉音；切回来 `AudioContext.state` 仍是 `running`）——这是唯一可能推翻"后台音频走 WebView"决策的事
+8. 其余插件按 §5 的对照表逐个来；优先级见 §10 的 P0→P5
+
+---
+
+## 6. iOS 侧还完全没做的（清单，便于排期）
+
+- `ios/` 工程本体、`Podfile`、Xcode 签名、TestFlight 或侧载流程（`folia-ios/` 壳工程已在 Windows 上建好，`ios/` 目录要在 Mac 上 `npx cap add ios` 才生成）
+- `FoliaNative` 的 Swift 实现（§5 第 6 步）
+- **Apple Music**：目前 iOS 上会注册这个音源，但调用会打到插件的"非安卓直接返回"分支（请求失败）。按 `IOS_PORT_PLAN.md` §11 剩余待办第 3 条二选一：MusicKit JS，或 hidden WKWebView + `WKURLSchemeHandler` 代理（注意 iOS 只能拦自定义 scheme，拦不了 https）
+- 锁屏 / 控制中心：`MPNowPlayingInfoCenter` + `MPRemoteCommandCenter`（现在 iOS 上不会装播放桥，页面照常播，只是没有锁屏控制）
+- 本地音乐导入：`UIDocumentPicker` / `PHPicker`（替代 MediaStore）
+- 本地 HTTP 音频流：自建（替代 46 KB 的 `LocalAudioServer.java`），需 `NSAllowsLocalNetworking`
+- 汽水解密：纯 AES-CTR，`CryptoKit` 直译
+- Spotify：`ASWebAuthenticationSession`（替代回环 127.0.0.1:5588）
+- 明确**不做**：Vulkan 原生歌词舞台（`NativeStageBridge` 只在 `IS_ANDROID_WEBVIEW` 下启用，iOS 自动回 WebGL 路径）、社区模组、洛雪沙箱、YTM、AI 动感/分轨（WebGPU 在 WKWebView 不可用）
+- 建议（不影响本次交付，别在这一版动）：`src/platform/runtime.ts` 的 `isCapacitorAndroid` 与 `src/utils/platform.ts` 的 `isAndroidNativeRuntime` 是**同一个判断的两份实现**（后者还把它冻结成模块加载期常量 `IS_ANDROID_WEBVIEW`）。这个 bug 就是"两份实现只有一份被修"的典型。已在 `runtime.ts` 里加了交叉引用注释；等 iOS 链路稳了再合并成一处（会牵动 16 个调用点 + 一个加载期常量，属于单独一版）。
+
+---
+
+## 7. 与设计文档的对应
+
+- 决策与风险：`IOS_PORT_PLAN.md` §0、§6
+- 每个安卓插件在 iOS 侧要换成什么：§5
+- 估时口径：§10（能日常听歌 3.5-5 周 / 对齐范围基线约 2.5 个月）
+- 本次改动对应 §4 "JS 改造清单" 的第 1、2、4 项中"平台判定、音源注册、桥入口"三块；**§4 里剩下的（`Info.plist`、Swift 插件、Apple Music 实现）都在 Mac 上**

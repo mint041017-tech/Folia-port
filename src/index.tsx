@@ -7,7 +7,8 @@ import { isPerfCheckSurface } from './utils/appSurface';
 import { installCrashDiagnostics } from './utils/crashDiagnostics';
 import { installChunkLoadRecovery } from './utils/chunkLoadRecovery';
 import { installFrameTimingDiagnostics } from './utils/frameTimingDiagnostics';
-import { installNativeAndroidBridge } from './services/nativeAndroidBridge';
+import { installNativeAndroidBridge, installNativeIOSBridge } from './services/nativeAndroidBridge';
+import { isCapacitorIOS } from './platform/runtime';
 import { installAndroidDisplayFrameRate } from './services/androidDisplayFrameRate';
 import { installAppUpdateSchedule } from './stores/useAppUpdateStore';
 import { installAppleMusicAndroidBridge } from './services/onlineMusic/appleMusic/appleMusicAndroidBridge';
@@ -55,7 +56,8 @@ installAppUpdateSchedule();
 // 安卓模组桥的总开关由这里注入：模组服务的闭包不碰 store（D114），界面层把这个值递给它。
 setAndroidModsEnabledProbe(() => useDesktopSettingsStore.getState().modSystemEnabled);
 // 原生桥：替换 fetch / 模拟扩展的 chrome.cookies / chrome.storage，所有在线请求走它。
-void installNativeAndroidBridge();
+if (isCapacitorIOS()) void installNativeIOSBridge();
+else void installNativeAndroidBridge();
 installAppleMusicAndroidBridge();
 installFnMusicAndroidBridge();
 
