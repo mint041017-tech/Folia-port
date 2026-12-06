@@ -87,6 +87,8 @@ npx vitest run test/unit/services/nativeAndroidBridge.test.ts \
 
 ## 5. Mac 上接手后的第一步（按顺序）
 
+> **进度（2026-12-06，Mac 侧，版本 `0.8.2-android.524` / `versionCode 562`）：第 1–6 步已完成，第 7 步待真机。详见 §8。**
+
 1. 在仓库根（`folia-android/`）`npm i && npm run lint:install && npm run lint`（先把 §4 的红灯弄清楚）
 2. 在仓库根 `npm run build:capacitor:ios` → 产出 `dist/`（iOS 壳的 web 资源就是它）
 3. `cd folia-ios && npm i && npx cap add ios`（生成 `folia-ios/ios/`，App ID 用 `top.izuna.foliamajor`，`webDir` 已在 `folia-ios/capacitor.config.json` 指向 `../dist`）
@@ -122,3 +124,44 @@ npx vitest run test/unit/services/nativeAndroidBridge.test.ts \
 - 每个安卓插件在 iOS 侧要换成什么：§5
 - 估时口径：§10（能日常听歌 3.5-5 周 / 对齐范围基线约 2.5 个月）
 - 本次改动对应 §4 "JS 改造清单" 的第 1、2、4 项中"平台判定、音源注册、桥入口"三块；**§4 里剩下的（`Info.plist`、Swift 插件、Apple Music 实现）都在 Mac 上**
+
+---
+
+## 8. Mac 侧进展（2026-12-06，`0.8.2-android.524` / `versionCode 562`）
+
+§5 的第 1–6 步已在 macOS（Xcode 27.2 / iOS 27.2 模拟器 / Node 24.11）上完成，`ios/` 工程随本次提交进仓库。
+
+| 步骤 | 状态 | 说明 |
+|---|---|---|
+| 1 依赖 | ✅（lint 除外） | `npm ci` 1416 包通过；`lint:install` 仍受本机 registry 策略限制，未跑 |
+| 2 出包 | ✅ | `npm run build:capacitor:ios` → `dist/` 34 MB |
+| 3 `cap add ios` | ✅ | 生成 `folia-ios/ios/`（Capacitor 9：SwiftUI 入口 + SPM，部署目标 iOS 16.0，App ID `top.izuna.foliamajor`） |
+| 4 `cap sync` | ✅ | `../dist` 已拷进 `ios/App/App/public/` |
+| 5 `Info.plist` | ✅ | `UIBackgroundModes: [audio]`；ATS 暂未加（本地 HTTP 音频流未移植） |
+| 6 Swift `FoliaNative` | ✅ | 见下 |
+| 7 P0 判定点 | ⏳ 需真机 | 后台 30 分钟 / `AudioContext.state` 两项 |
+
+**Swift 插件**（`folia-ios/ios/App/CapApp-SPM/Sources/CapApp-SPM/FoliaNativePlugin.swift`，放在 SPM 目标里，不改 pbxproj）：
+
+- 7 个方法 `cookiesGetAll` / `cookiesGetBatch` / `cookiesGet` / `cookiesSet` / `cookiesRemove` / `cookiesRemoveBatch` / `httpRequest`，参数与返回形状逐条对齐 Java 版；`jsName = "FoliaNative"`。
+- Cookie 罐：`WKHTTPCookieStore`（主 WebView）是事实源；`httpRequest` 前把它镜像到 `HTTPCookieStorage.shared`，响应里的 `Set-Cookie`（多条拆行、缺 `Path` 补 `/`）同时回写两个罐。
+- `httpRequest`：`URLSession`（ephemeral、无缓存），`bodyBase64` 优先于 `bodyText`，GET 允许带正文，`redirect: "manual"` 用 delegate 截住 3xx，`timeoutMs` → `timeoutInterval`，`sendCookies:false` 或显式 `Cookie` 头时不注入 WebView 登录态，非 ASCII 的 Cookie 头按 UTF-8 百分号编码。
+- 注册：同文件 `FoliaViewController` 在 `capacitorDidLoad` 里 `registerPluginInstance`；`ios/App/App/CapacitorView.swift` 改用它。`AppDelegate` 启动即 `AVAudioSession(.playback)` 激活。
+- **没有** `updatePlaybackState`（遵守第 6 步警告，锁屏控制留 P2）。
+
+**验证记录**
+
+```
+cd folia-ios/ios/App && xcodebuild -project App.xcodeproj -scheme App -sdk iphonesimulator \
+  -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build     # ✓ BUILD SUCCEEDED
+xcrun simctl boot <iPhone 18 Pro> && xcrun simctl install <udid> DerivedData/.../App.app && xcrun simctl launch <udid> top.izuna.foliamajor
+```
+
+模拟器日志：`⚡️ Loading app at capacitor://localhost` → `WebView loaded` → 首屏引导页出现；`To Native -> FoliaNative cookiesGetBatch` 返回 36 组结果、`cookiesRemove` 连续过桥成功；音源注册 8 家（netease / kugou / qq / bodian / spotify / qishui / appleMusic / fnmusic，无 ytm、洛雪）。**无 `plugin missing`，桥已装上。**
+
+**尚未验证 / 下一步**
+
+1. 应用内搜索（走 `httpRequest`）的端到端：本会话无法驱动模拟器点击，需手动点一轮「搜索 → 播放 → 歌词」（P1 出口标准）。
+2. §6.1 两个判定点必须真机。
+3. `omni` 自动化里注意：`CAPPluginCall` 没有 `getBoolean`，是 `getBool`；`JSArray` 元素是 `any JSValue`，取字段要先 `as? [String: Any]`。
+4. 剩余清单仍是 §6 的内容；下一块建议先做 P2 的锁屏控制（`MPNowPlayingInfoCenter` + `MPRemoteCommandCenter` + `updatePlaybackState`），然后本地音乐导入。

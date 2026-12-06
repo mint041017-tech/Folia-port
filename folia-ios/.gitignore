@@ -1,12 +1,13 @@
 node_modules/
 .DS_Store
 
-# 由 `npx cap add ios` 在 macOS 上生成。Windows 上无法生成，所以先不提交；
-# 在 Mac 上首次生成、跑通后，建议把这一行删掉、把 ios/ 提交进仓库（和 android/ 对称，
-# Info.plist 的 UIBackgroundModes、Xcode 签名与 Capabilities 都在里面，丢了要重配）。
-ios/
+# `ios/` 已在 Mac 上生成并编译通过（模拟器启动验证），随仓库提交，和 android/ 对称；
+# Info.plist 的 UIBackgroundModes、Xcode 签名与 Capabilities 都在里面，丢了要重配。
 
-# 万一在别的机器上建出来了，也别提交构建产物
+# 以下是构建产物，不提交
+ios/App/App/public/
+ios/App/App/config.xml
+ios/App/App/capacitor.config.json
 ios/App/Pods/
 ios/App/build/
 ios/DerivedData/

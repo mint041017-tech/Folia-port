@@ -30,7 +30,7 @@ android {
     defaultConfig {
         applicationId "top.izuna.foliamajor"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 561
+        versionCode 562
         versionName packageJson.version
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
