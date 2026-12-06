@@ -59,6 +59,11 @@ type NativePlugin = {
         failed?: string[];
     }>;
     localAudioServerPort?: () => Promise<{ port?: number }>;
+    /**
+     * iOS：没有回环服务，由原生按 ref 直接给一个 WebView 能播的文件地址
+     * （`capacitor://localhost/_capacitor_file_/…`，支持 Range）。
+     */
+    localAudioUrl?: (options: { ref: string }) => Promise<{ url?: string }>;
     requestAllFilesAccess?: () => Promise<{ granted?: boolean }>;
     /**
      * 把一个 ref 指向的音频复制一份进 App 私有目录，返回新的 `imported-` ref。
@@ -83,6 +88,24 @@ export const isAndroidNativeRuntime = (): boolean => (
     typeof window !== 'undefined'
     && (window as any).Capacitor?.getPlatform?.() === 'android'
 );
+
+/**
+ * 「本地音乐走原生」的运行时：安卓之外，iOS 同样没有 File System Access API，
+ * 导入也走系统文件选择器 + 原生复制。区别只在播放地址怎么拼（见 `nativeAudioUrlForRef`）。
+ */
+export const isNativeLocalMusicRuntime = (): boolean => {
+    if (typeof window === 'undefined') return false;
+    const platform = (window as any).Capacitor?.getPlatform?.();
+    return platform === 'android' || platform === 'ios';
+};
+
+const isIosNativeRuntime = (): boolean => (
+    typeof window !== 'undefined'
+    && (window as any).Capacitor?.getPlatform?.() === 'ios'
+);
+
+/** 导入的歌归到哪个文件夹：按平台命名，和歌里已存的 `folderName` 对得上。 */
+export const nativeImportedFolderName = (): string => (isIosNativeRuntime() ? 'iPhone 文件导入' : ANDROID_IMPORTED_FOLDER_NAME);
 
 const getPlugin = (): NativePlugin | null => (
     (window as any).Capacitor?.Plugins?.FoliaNative ?? null
@@ -158,6 +181,18 @@ export const copyAndroidLocalAudio = async (
 
 export const nativeAudioUrlForRef = async (ref: string): Promise<string | null> => {
     if (!ref) return null;
+    // iOS：文件地址由原生现拼（目录可能因容器迁移而变，所以同样不把 URL 存死）。
+    if (isIosNativeRuntime()) {
+        const plugin = getPlugin();
+        if (!plugin?.localAudioUrl) return null;
+        try {
+            const response = await plugin.localAudioUrl({ ref });
+            const url = response?.url ? String(response.url) : '';
+            return url || null;
+        } catch {
+            return null;
+        }
+    }
     const port = await resolveNativeAudioServerPort();
     if (port <= 0) return null;
     return `http://127.0.0.1:${port}/audio/${encodeURIComponent(ref)}`;
@@ -348,7 +383,7 @@ export const pickAndroidLocalMusic = async (): Promise<LocalSong[]> => {
                 embeddedAlbum: metadata?.album,
                 fallbackAlbum: track.album || '',
             }),
-            folderName: ANDROID_IMPORTED_FOLDER_NAME,
+            folderName: nativeImportedFolderName(),
             hasManualLyricSelection: false,
             noAutoMatch: false,
         });

@@ -23,9 +23,48 @@ public class FoliaNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "cookiesRemove", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "cookiesRemoveBatch", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "httpRequest", returnType: CAPPluginReturnPromise),
+        // 播放与锁屏 / 控制中心（FoliaPlaybackPlugin.swift）
+        CAPPluginMethod(name: "updatePlaybackState", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "clearPlaybackState", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getPlaybackDiagnostics", returnType: CAPPluginReturnPromise),
+        // 本地音乐（FoliaLocalAudioPlugin.swift）
+        CAPPluginMethod(name: "scanLocalAudio", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pickAudioFiles", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pickAudioFolder", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "deleteImportedAudio", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "copyLocalAudio", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "localAudioServerPort", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "localAudioUrl", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "registerRemoteAudio", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "requestAllFilesAccess", returnType: CAPPluginReturnPromise),
+        // 系统能力与桩（FoliaSystemPlugin.swift）
+        CAPPluginMethod(name: "setKeepScreenOn", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "exitApp", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "moveTaskToBack", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "shareTextFile", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveTextFile", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "deleteDiagnosticFiles", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getCrashDiagnostics", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "recordPlaybackHeartbeat", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "recordRuntimeDiagnostic", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "clearCrashDiagnostics", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setDisplayFrameRate", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getDisplayFrameRateInfo", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getDisplayFrameRateJournal", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "sampleDisplayFrameRate", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getPhoneFitLayout", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setPhoneFitLayout", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setAdaptiveLayout", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getAdaptiveLayout", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getDisplayCutout", returnType: CAPPluginReturnPromise),
     ]
 
-    private let followSession: URLSession
+    public override func load() {
+        super.load()
+        installRemoteCommands()
+    }
+
+    let followSession: URLSession
     private let manualRedirectDelegate = FoliaManualRedirectDelegate()
     private lazy var manualRedirectSession: URLSession = {
         let configuration = Self.makeSessionConfiguration()
@@ -56,7 +95,7 @@ public class FoliaNativePlugin: CAPPlugin, CAPBridgedPlugin {
 
     // MARK: - Cookie 罐
 
-    private var cookieStore: WKHTTPCookieStore {
+    var cookieStore: WKHTTPCookieStore {
         if let store = webView?.configuration.websiteDataStore.httpCookieStore
             ?? bridge?.webView?.configuration.websiteDataStore.httpCookieStore {
             return store
@@ -64,7 +103,7 @@ public class FoliaNativePlugin: CAPPlugin, CAPBridgedPlugin {
         return WKWebsiteDataStore.default().httpCookieStore
     }
 
-    private func onMain(_ work: @escaping () -> Void) {
+    func onMain(_ work: @escaping () -> Void) {
         if Thread.isMainThread { work() } else { DispatchQueue.main.async(execute: work) }
     }
 
@@ -87,7 +126,7 @@ public class FoliaNativePlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     /// 域名后缀 + 路径前缀 + Secure 三项匹配（等价安卓 `CookieManager.getCookie(url)` 的筛选）。
-    private static func cookie(_ cookie: HTTPCookie, matches url: URL) -> Bool {
+    static func cookie(_ cookie: HTTPCookie, matches url: URL) -> Bool {
         guard let host = url.host?.lowercased(), !host.isEmpty else { return false }
         let domain = cookie.domain.lowercased()
         let domainOk = domain.hasPrefix(".")
@@ -271,7 +310,7 @@ public class FoliaNativePlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// 与安卓 `sanitizeCookieHeader` 同义：WebView 罐里可能有中文值的 cookie，
     /// 头值必须是 ASCII，否则整个请求会被拒；把非法字节按 UTF-8 百分号编码而不是丢请求。
-    private static func sanitizeHeaderValue(_ value: String) -> String {
+    static func sanitizeHeaderValue(_ value: String) -> String {
         guard !value.unicodeScalars.allSatisfy({ $0.isASCII && $0.value > 0x20 && $0.value != 0x7F }) else { return value }
         var allowed = CharacterSet()
         allowed.insert(charactersIn: "!")
@@ -421,6 +460,7 @@ private final class FoliaManualRedirectDelegate: NSObject, URLSessionTaskDelegat
 public class FoliaViewController: CAPBridgeViewController {
     open override func capacitorDidLoad() {
         bridge?.registerPluginInstance(FoliaNativePlugin())
+        bridge?.registerPluginInstance(FoliaQishuiAudioPlugin())
         super.capacitorDidLoad()
     }
 }

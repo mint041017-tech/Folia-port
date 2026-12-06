@@ -9,7 +9,8 @@ export interface LocalLibraryAvailability {
 export const getLocalLibraryAvailability = (): LocalLibraryAvailability => {
   if (typeof window === 'undefined') return { supported: false, reason: 'file-system-api-unavailable' };
   if (window.electron) return { supported: true, reason: null };
-  if ((window as any).Capacitor?.getPlatform?.() === 'android') {
+  // 安卓 / iOS 都走原生导入（系统文件选择器 + App 私有目录），不依赖 File System Access API。
+  if (['android', 'ios'].includes((window as any).Capacitor?.getPlatform?.())) {
     return { supported: true, reason: null };
   }
   const currentLocation = window.location;

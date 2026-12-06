@@ -87,7 +87,7 @@ npx vitest run test/unit/services/nativeAndroidBridge.test.ts \
 
 ## 5. Mac 上接手后的第一步（按顺序）
 
-> **进度（2026-12-06，Mac 侧，版本 `0.8.2-android.524` / `versionCode 562`）：第 1–6 步已完成，第 7 步待真机。详见 §8。**
+> **进度（2026-12-06，Mac 侧，版本 `0.8.2-android.525` / `versionCode 563`）：第 1–6 步已完成，§6 的 P2（锁屏控制、本地导入）与汽水解密已落地；第 7 步待真机。详见 §8。**
 
 1. 在仓库根（`folia-android/`）`npm i && npm run lint:install && npm run lint`（先把 §4 的红灯弄清楚）
 2. 在仓库根 `npm run build:capacitor:ios` → 产出 `dist/`（iOS 壳的 web 资源就是它）
@@ -165,3 +165,19 @@ xcrun simctl boot <iPhone 18 Pro> && xcrun simctl install <udid> DerivedData/...
 2. §6.1 两个判定点必须真机。
 3. `omni` 自动化里注意：`CAPPluginCall` 没有 `getBoolean`，是 `getBool`；`JSArray` 元素是 `any JSValue`，取字段要先 `as? [String: Any]`。
 4. 剩余清单仍是 §6 的内容；下一块建议先做 P2 的锁屏控制（`MPNowPlayingInfoCenter` + `MPRemoteCommandCenter` + `updatePlaybackState`），然后本地音乐导入。
+
+### 8.1 第二轮（`0.8.2-android.525`）：锁屏控制、本地导入、汽水解密
+
+| 项 | 文件 | 说明 |
+|---|---|---|
+| 锁屏 / 控制中心 / 线控 | `FoliaPlaybackPlugin.swift` | `updatePlaybackState` / `clearPlaybackState`：`MPNowPlayingInfoCenter` 元数据 + 封面（带 WebView cookie 拉取，缩到 600px）；`MPRemoteCommandCenter` 的播放 / 暂停 / 切换 / 上下曲 / 拖动进度 → `mediaAction` 事件（`play` / `pause` / `toggle` / `next` / `previous` / `seek`），与安卓同名 |
+| 本地音乐导入 | `FoliaLocalAudioPlugin.swift` | `pickAudioFiles` / `pickAudioFolder`（`UIDocumentPickerViewController`，可多选、文件夹递归）→ 复制进 `Documents/FoliaImported/`（文件名规则与安卓 `stableFileId` 一致）→ `url` 为 `capacitor://localhost/_capacitor_file_/<path>`（Capacitor 自带 Range）；`localAudioUrl({ref})` 播放时现拼；`deleteImportedAudio`；`scanLocalAudio` 回空、`copyLocalAudio` 回 `copied:false`、`registerRemoteAudio` 原样返回 |
+| 汽水加密音频 | `QishuiAudioDecryptor.swift`、`FoliaQishuiAudioPlugin.swift` | Java 版逐行直译（spade_a 还原、mp4 表解析、AES-128-CTR 用 CommonCrypto）；`proxy` 下载 → 解密 → 写 `Caches/qishui-audio/<sha1>.flac|m4a`（512 MB 上限）→ 回文件地址；`stop` 清缓存 |
+| 系统能力 | `FoliaSystemPlugin.swift` | `setKeepScreenOn`（`isIdleTimerDisabled`）、`shareTextFile`（分享面板）、`saveTextFile`（系统导出面板）、`deleteDiagnosticFiles`；`exitApp` / `moveTaskToBack` / 帧率 / 手机适配 / 挖孔 / 崩溃诊断为空结果桩（iOS 无此概念，JS 当"不可用"处理） |
+| JS 接线 | `src/services/nativeLocalMusic.ts`、`localMusicService.ts`、`localLibraryAvailability.ts` | 新增 `isNativeLocalMusicRuntime`（android ∪ ios）替换 `localMusicService` 里 5 处 `isAndroidNativeRuntime()` 门禁；`nativeAudioUrlForRef` 在 iOS 走 `plugin.localAudioUrl`；导入文件夹名按平台（iOS 为「iPhone 文件导入」）；本地曲库可用性判定含 iOS |
+
+验证：`xcodebuild`（iphonesimulator）通过；模拟器启动后 `clearPlaybackState` / `recordPlaybackHeartbeat` / `setKeepScreenOn` / `cookiesGetBatch` 全部正常响应，**无 `does not respond` / `unimplemented`**；`npm run typecheck` 仅剩 `test/unit/buildIdentity.test.ts`、`vite.config.ts` 两处与本次无关的 `@types/node` 报错；`vitest` 560/561（唯一失败项 `buildIdentity` 单独运行通过，是与本次改动无关的并发读文件问题）。
+
+**仍未验证（需要人或真机）**：① 搜索 → 播放 → 歌词的端到端（`httpRequest`）；② 锁屏 / 控制中心按钮与封面；③ 文件选择器导入后能否播放（`_capacitor_file_` 地址在 `<audio>` 上的表现）；④ 汽水加密曲目；⑤ §6.1 后台音频两个判定点。
+
+**未做（按 §6 优先级）**：Spotify 登录（`ASWebAuthenticationSession`）、Apple Music（需开发者 token，MusicKit 的曲目 URL 不依赖 WebView cookie）、诊断面板里的帧率 / 崩溃信息在 iOS 恒为空。

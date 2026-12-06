@@ -38,7 +38,7 @@ import { isLocalFolderIgnored, normalizeLocalFolderPath, runLocalFolderMutation,
 import {
     copyAndroidLocalAudio,
     deleteAndroidImportedAudio,
-    isAndroidNativeRuntime,
+    isNativeLocalMusicRuntime,
     nativeAudioUrlForRef,
     pickAndroidLocalMusic,
     scanAndroidDeviceMusic,
@@ -295,7 +295,7 @@ async function getImportDirectoryHandle(expectedRootName?: string): Promise<File
     // 安卓走原生，曲库里没有也不可能有持久化的目录句柄。可用性判定在那边是「原生可用」，
     // 但 WebView 仍然没有 showDirectoryPicker —— 不挡住的话这里会直接抛
     // 「showDirectoryPicker is not a function」。
-    if (isAndroidNativeRuntime()) return null;
+    if (isNativeLocalMusicRuntime()) return null;
 
     // @ts-ignore - showDirectoryPicker is not in all TypeScript definitions
     return await window.showDirectoryPicker();
@@ -1279,7 +1279,7 @@ export async function importFolder(expectedRootName?: string): Promise<LocalSong
      * 「Local library unavailable」。改走原生：用系统文件管理器挑整个文件夹（或逐个文件），
      * 选中的音频由原生复制进私有目录，再通过回环地址播放。
      */
-    if (isAndroidNativeRuntime()) {
+    if (isNativeLocalMusicRuntime()) {
         return await pickAndroidLocalMusic();
     }
 
@@ -2240,7 +2240,7 @@ export async function probeLocalRootAccess(): Promise<Array<{ rootFolderName: st
     // 安卓导入的音频是复制进应用私有目录的副本，没有目录句柄可查（句柄是桌面 File System Access 的东西）。
     // 不跳过的话，每个导入过的曲库都会被判成「文件夹丢了」，0.8.2 的启动流程会在安卓上弹出重新选择文件夹的
     // 页面 —— 而那个页面用的 showDirectoryPicker 在安卓 WebView 里根本不存在，点了只会失败。
-    if (isAndroidNativeRuntime()) return [];
+    if (isNativeLocalMusicRuntime()) return [];
     const [songs, handles] = await Promise.all([getLocalSongs(), getDirHandles()]);
     const songCounts = new Map<string, number>();
     songs.forEach(song => {
@@ -2376,7 +2376,7 @@ export async function reauthorizeLocalRoot(rootFolderName: string): Promise<Loca
 export async function resyncFolder(folderName: string, options: LocalFolderRescanOptions = {}): Promise<LocalSong[] | null> {
     // 安卓没有持久化的目录句柄可重扫：那边的歌来自设备音乐库，整库重扫走 resyncAllFolders，
     // 这里不能转去 importFolder —— 那会弹一次系统文件选择器，而用户点的是「刷新」。
-    if (isAndroidNativeRuntime()) return null;
+    if (isNativeLocalMusicRuntime()) return null;
 
     // Only root imports have persisted directory handles. Derived child folders
     // should resync through their imported root folder handle.
@@ -2417,7 +2417,7 @@ function getLocalSongRootFolderName(song: LocalSong): string | null {
 export async function resyncAllFolders(): Promise<LocalSong[] | null> {
     // 安卓：设备音乐库重扫一次就够了。挑文件夹导入的那些文件已经在 App 私有目录里，
     // 不存在「按根重扫」这回事 —— 逐个根去调 importFolder 会连着弹好几次系统选择器。
-    if (isAndroidNativeRuntime()) return await scanAndroidDeviceMusic();
+    if (isNativeLocalMusicRuntime()) return await scanAndroidDeviceMusic();
 
     const allSongs = await getLocalSongs();
     const handles = await getDirHandles();

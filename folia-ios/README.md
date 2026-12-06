@@ -9,11 +9,12 @@
 ## 当前状态（2026-12-06，Mac 侧）
 
 - `ios/` 已生成并提交进仓库（Capacitor 9：SwiftUI 入口 + SPM，`App.xcodeproj` 部署目标 iOS 16.0）。
-- `FoliaNative` Swift 插件已落地：`ios/App/CapApp-SPM/Sources/CapApp-SPM/FoliaNativePlugin.swift`，7 个方法与安卓同名同形状；`WKHTTPCookieStore`（事实源）与 `HTTPCookieStorage` 双向同步。
+- `FoliaNative` Swift 插件已落地：`ios/App/CapApp-SPM/Sources/CapApp-SPM/` 下按能力拆成 `FoliaNativePlugin`（cookie / http）、`FoliaPlaybackPlugin`（锁屏 / 线控）、`FoliaLocalAudioPlugin`（本地导入）、`FoliaSystemPlugin`（常亮 / 分享 / 另存 / 各类桩）；`WKHTTPCookieStore`（事实源）与 `HTTPCookieStorage` 双向同步。
+- `FoliaQishuiAudio`：`QishuiAudioDecryptor.swift` + `FoliaQishuiAudioPlugin.swift`，汽水加密音频下载解密后以文件地址播放。
 - 注册点：同目录 `FoliaViewController` 在 `capacitorDidLoad` 里 `registerPluginInstance`；`App/CapacitorView.swift` 用它替代默认控制器。
 - `Info.plist` 已加 `UIBackgroundModes: audio`；`AppDelegate` 启动即激活 `.playback` 音频会话（决策 4）。
-- 已验证：`xcodebuild`（iphonesimulator）编译通过；iPhone 18 Pro 模拟器启动、加载 `dist`、`cookiesGetBatch` / `cookiesRemove` 过桥成功、8 家音源注册（无 ytm / 洛雪）。
-- 未验证（需真机或手动操作）：应用内搜索走 `httpRequest` 的端到端、§6.1 后台音频两个判定点。
+- 已验证：`xcodebuild`（iphonesimulator）编译通过；iPhone 18 Pro 模拟器启动、加载 `dist`、原生方法全部正常响应、8 家音源注册（无 ytm / 洛雪）。
+- 未验证（需真机或手动操作）：应用内搜索播放走 `httpRequest` 的端到端、锁屏按钮与封面、文件导入后的播放、汽水加密曲目、§6.1 后台音频两个判定点。
 
 ## Mac 上的日常流程
 
@@ -40,8 +41,8 @@ cd ios/App && xcodebuild -project App.xcodeproj -scheme App -sdk iphonesimulator
 ## iOS 插件的写法约定（已落地，新增方法时照做）
 
 - Swift 文件放 `ios/App/CapApp-SPM/Sources/CapApp-SPM/`（已是 SPM 编译目标，不用改 pbxproj）；App 目标里通过 `import CapApp_SPM` 引用。
-- 新方法要在 `pluginMethods` 里登记（`CAPPluginMethod(name:returnType: CAPPluginReturnPromise)`），否则 JS 调到会报 unimplemented。
-- `CAPPluginCall` 的取值器：`getString` / `getBool` / `getInt` / `getDouble` / `getArray` / `getObject`（没有 `getBoolean`）。
+- 新方法要在 `pluginMethods` 里登记（`CAPPluginMethod(name:returnType: CAPPluginReturnPromise)`），**并且方法本身要标 `@objc`**（放在 extension 里也一样），否则 JS 调到会报 `does not respond to method call`。
+- `CAPPluginCall` 的取值器：`getString` / `getBool` / `getInt` / `getDouble` / `getArray` / `getObject`（没有 `getBoolean`）；`JSArray` 元素是 `any JSValue`，取字段先 `as? [String: Any]`。
 - 不要加 `updatePlaybackState`，除非同时把 `MPNowPlayingInfoCenter` / `MPRemoteCommandCenter` 写完（P2）。
 
 完整的接手清单与验证记录见 `../IOS_HANDOVER.md`；决策与风险见 `../IOS_PORT_PLAN.md`。
