@@ -38,8 +38,14 @@ Folia是一个以全屏沉浸式歌词播放为核心的在线音乐播放器，
 
 ## 快速下载
 
-> [!TIP]
-> - **GitHub**：[Releases](https://github.com/mint041017-tech/Folia-port/releases)（Android 正式包；iOS 是未签名包，放在预发布里）
+当前版本：**0.8.2-android.534**（Android 构建号 572；iOS 壳与主工程同版本）
+
+| 平台 | 下载 | 说明 |
+| --- | --- | --- |
+| **Android** | [Releases 最新版](https://github.com/mint041017-tech/Folia-port/releases/latest) 里的 `Folia-v0.8.2-android.534-release.apk` | Android 8.0+（仅 arm64-v8a）；独立 keystore 签名，与旧版同签名，可直接覆盖安装 |
+| **iOS** | [Releases 预发布](https://github.com/mint041017-tech/Folia-port/releases) 里的 `Folia-iOS-<版本>-unsigned.ipa` | iOS 16+；未签名，需用 AltStore / Sideloadly / TrollStore 自行签名后安装 |
+
+Android 走正式发布（Latest），iOS 以 Pre-release 分发未签名包；两端共用同一份 web 源码与版本号。桌面端（Windows / macOS / Linux）不在本仓库分发，请到上游 [chthollyphile/folia-major/releases](https://github.com/chthollyphile/folia-major/releases/latest) 下载。
 
 ## 本版本的特性
 
@@ -176,7 +182,7 @@ Vercel 与 Cloudflare 上的 QQ 音乐不再需要额外部署一个常驻 API �
 - **Windows / macOS / Linux**: 最新版本的安装包请前往 [Releases 页面](https://github.com/chthollyphile/folia-major/releases/latest) 下载。
 - **Arch Linux**: 可通过 AUR 获取 [folia-major-bin](https://aur.archlinux.org/packages/folia-major-bin)。
 - **Flatpak**: 社区提供的第三方 flatpak，详情见 [Flatpark](https://flatpark.org/apps/top.izuna.foliamajor/)。
-- **Android**: 社区第三方移植版见下方 [移动端](#移动端)。
+- **Android**: 本仓库的正式包见 [快速下载](#快速下载)，或直接去 [Releases](https://github.com/mint041017-tech/Folia-port/releases)。
 - **iOS**: 未签名安装包见下方 [iOS](#ios未签名安装包)，需自行签名后安装。
 
 > [!IMPORTANT]
@@ -204,12 +210,27 @@ iOS 走 Capacitor 壳：`folia-ios/` 只放壳，`ios/` 工程和 `cap sync` 都
 | 已实现 | 后台音频、锁屏 / 线控、本地音乐导入、汽水加密曲目解密、智能节拍与分轨模型、安全区适配 |
 | 验证状态 | 模拟器启动与原生方法已通过；真机上的在线搜索播放、锁屏封面、文件导入和汽水曲目仍待验证 |
 
+### 从源码构建（Android）
+
+需要 Node 24（Capacitor CLI 要求）、JDK 21、Android SDK 37（含 NDK 28.2）：
+
+```bash
+npm i
+npm run cap:sync:android                  # 出 web 包并同步进 android/
+cd android && ./gradlew assembleRelease   # JDK 21 用 FOLIA_JAVA_HOME 传入
+```
+
+- 正式包签名读 `android/keystore.properties`（`storeFile` / `storePassword` / `keyAlias` / `keyPassword`）；缺这个文件时产出的是未签名包。
+- 产物在 `android/app/build/outputs/apk/release/app-release.apk`，只带 `arm64-v8a`；调试包额外带 `x86_64`，方便模拟器冒烟测试。
+- 发版时同时递增 `package.json` 的 `version` 与 `android/app/build.gradle` 的 `versionCode`，两者必须一起改。
+
 ### 移动端
 
 | 方式 | 说明 |
 | --- | --- |
 | **PWA（推荐）** | 部署 Web 版本或自托管版本后，在 Chrome for Android / iOS Safari 中将网页添加到主屏幕，即可作为 PWA 应用使用。 |
-| **社区移植版（Android）** | [folia-ce/folia-sonnet](https://github.com/folia-ce/folia-sonnet) · [whycfawa/folia-android](https://github.com/whycfawa/folia-android) |
+| **Android（本仓库）** | 正式包见 [快速下载](#快速下载)；从源码出包见 [从源码构建（Android）](#从源码构建android)。 |
+| **其它 Android 移植** | [maimai993/folia-sonnet](https://github.com/maimai993/folia-sonnet) · [whycfawa/folia-android](https://github.com/whycfawa/folia-android) |
 | **自行打包（Android）** | 有一定技术基础的用户可以用 Capacitor 将 Web 版本打包为可安装的 APK，参考示范仓库 [chthollyphile/folia-sonnet](https://github.com/chthollyphile/folia-sonnet)。 |
 | **iOS（本仓库）** | 未签名 `.ipa`，见 [iOS](#ios未签名安装包)，需自行签名后安装。 |
 > [!NOTE]

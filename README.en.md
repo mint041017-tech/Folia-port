@@ -34,8 +34,14 @@ Folia is an online music player built around full-screen, immersive lyrics. It s
 
 ## Quick download
 
-> [!TIP]
-> - **GitHub**: [Releases](https://github.com/mint041017-tech/Folia-port/releases) (Android stable builds; iOS ships unsigned as pre-releases)
+Current version: **0.8.2-android.534** (Android versionCode 572; the iOS shell shares the main project's version)
+
+| Platform | Download | Notes |
+| --- | --- | --- |
+| **Android** | `Folia-v0.8.2-android.534-release.apk` from [latest release](https://github.com/mint041017-tech/Folia-port/releases/latest) | Android 8.0+ (arm64-v8a only); signed with this fork's keystore, so it installs over previous builds |
+| **iOS** | `Folia-iOS-<version>-unsigned.ipa` from [pre-releases](https://github.com/mint041017-tech/Folia-port/releases) | iOS 16+; unsigned — sign it with AltStore, Sideloadly, or TrollStore before installing |
+
+Android ships as a normal release (Latest) while iOS ships unsigned as pre-releases; both share the same web source and version number. Desktop builds (Windows / macOS / Linux) are not distributed here — get them from [upstream releases](https://github.com/chthollyphile/folia-major/releases/latest).
 
 ## What's new in this fork
 
@@ -173,7 +179,7 @@ Self-hosters can use the [Docker Compose full-stack deployment](deploy/docker/RE
 - **Windows / macOS / Linux**: Download the latest installers from the [Releases page](https://github.com/chthollyphile/folia-major/releases/latest).
 - **Arch Linux**: Install [folia-major-bin](https://aur.archlinux.org/packages/folia-major-bin) from the AUR.
 - **Flatpak**: A community-maintained third-party Flatpak is available on [Flatpark](https://flatpark.org/apps/top.izuna.foliamajor/).
-- **Android**: Third-party community ports are listed under [Mobile](#mobile) below.
+- **Android**: This repository's stable APK is under [Quick download](#quick-download) and on [Releases](https://github.com/mint041017-tech/Folia-port/releases).
 - **iOS**: Unsigned builds are described under [iOS](#ios-unsigned-builds) below; sign them yourself before installing.
 
 > [!IMPORTANT]
@@ -201,12 +207,27 @@ The iOS app is a Capacitor shell: `folia-ios/` holds the shell only, the `ios/` 
 | Working today | Background audio, lock-screen and remote controls, local music import, Qishui encrypted-track decryption, beat and stem-separation models, safe-area handling |
 | Verification | Simulator launch and native methods pass; on-device end-to-end checks (online search playback, lock-screen artwork, file import, Qishui tracks) are still pending |
 
+### Build from source (Android)
+
+Requires Node 24 (Capacitor CLI), JDK 21, and Android SDK 37 (with NDK 28.2):
+
+```bash
+npm i
+npm run cap:sync:android                  # build the web bundle and sync it into android/
+cd android && ./gradlew assembleRelease   # point FOLIA_JAVA_HOME at JDK 21
+```
+
+- Release signing reads `android/keystore.properties` (`storeFile` / `storePassword` / `keyAlias` / `keyPassword`); without it the build produces an unsigned APK.
+- Output: `android/app/build/outputs/apk/release/app-release.apk`, `arm64-v8a` only. Debug builds also include `x86_64` for emulator smoke tests.
+- When releasing, bump both `version` in `package.json` and `versionCode` in `android/app/build.gradle`.
+
 ### Mobile
 
 | Option | Details |
 | --- | --- |
 | **PWA (recommended)** | Deploy the web or self-hosted version, then add it to your home screen from Chrome for Android or iOS Safari to use it as a PWA. |
-| **Community ports (Android)** | [maimai993/folia-sonnet](https://github.com/maimai993/folia-sonnet) · [mint041017-tech/folia-android](https://github.com/mint041017-tech/folia-android) |
+| **Android (this repository)** | Stable APK under [Quick download](#quick-download); see [Build from source (Android)](#build-from-source-android) to build it yourself. |
+| **Other Android ports** | [maimai993/folia-sonnet](https://github.com/maimai993/folia-sonnet) · [whycfawa/folia-android](https://github.com/whycfawa/folia-android) |
 | **Build it yourself (Android)** | If you are comfortable with the tooling, package the web version as an installable APK with Capacitor. See the example repository [chthollyphile/folia-sonnet](https://github.com/chthollyphile/folia-sonnet). |
 | **iOS (this repository)** | Unsigned `.ipa`, see [iOS](#ios-unsigned-builds); sign it yourself before installing. |
 > [!NOTE]
