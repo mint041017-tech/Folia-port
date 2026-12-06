@@ -75,7 +75,7 @@ describe('resolveBuildKind', () => {
         expect(resolveBuildKind({ GITHUB_REPOSITORY: 'chthollyphile/folia-major' }).kind).toBe('unofficial');
         expect(resolveBuildKind({ FOLIA_BUILD_REPO: 'chthollyphile/folia-major' }).kind).toBe('unofficial');
         // 本仓库（Android 移植版）的分发构建也是非官方：问题反馈应该到本仓库，不是上游。
-        expect(resolveBuildKind({}, 'mint041017-tech/folia-android').kind).toBe('unofficial');
+        expect(resolveBuildKind({}, 'mint041017-tech/Folia-port').kind).toBe('unofficial');
         expect(resolveBuildKind({}).kind).toBe('unofficial');
     });
 });

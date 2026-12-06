@@ -23,8 +23,8 @@ import { copyText } from '../../../../utils/system/clipboard';
 // is not in pages/index.ts and the search does not list it; the settings window mounts it itself
 // and hands it the two dialogs it opens.
 
-const REPOSITORY_URL = 'https://github.com/mint041017-tech/folia-android';
-const REPOSITORY_NAME = 'mint041017-tech/folia-android';
+const REPOSITORY_URL = 'https://github.com/mint041017-tech/Folia-port';
+const REPOSITORY_NAME = 'mint041017-tech/Folia-port';
 // 「官网网址」是 Folia 本身的官方地址：本仓库是移植分发版，官网指回上游原作者仓库。
 const OFFICIAL_WEBSITE_URL = 'https://github.com/chthollyphile/folia-major';
 const OFFICIAL_WEBSITE_HOST = 'github.com/chthollyphile/folia-major';

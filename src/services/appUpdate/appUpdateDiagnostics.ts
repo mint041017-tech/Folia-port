@@ -24,7 +24,7 @@ export type AppUpdateDiagnostics = {
 };
 
 const state: AppUpdateDiagnostics = {
-    endpoint: 'https://api.github.com/repos/mint041017-tech/folia-android/releases/latest',
+    endpoint: 'https://api.github.com/repos/mint041017-tech/Folia-port/releases/latest',
     configured: false,
     installer: 'unchecked',
     installed: null,

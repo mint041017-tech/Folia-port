@@ -267,3 +267,11 @@ xcrun simctl boot <iPhone 18 Pro> && xcrun simctl install <udid> DerivedData/...
 - **安装包**：新增未签名真机 Release 包的构建步骤（`folia-ios/README.md`「未签名安装包」）。产物 `Folia-iOS-0.8.2-android.529-unsigned.ipa`（约 14.3 MB）在仓库根的 `dist-ios/`，这个目录不进版本库。
 - 启动图（`Splash.imageset`）还是 Capacitor 的默认图，没有换。
 - **自检**：`xcodebuild`（iphoneos，Release，不签名）通过；包内版本 `0.8.2`（567），抽出的编译后图标与安卓一致。没有在真机上安装验证。**未做独立子代理审查**（当前会话派不出子代理）。
+
+### 8.7 第七轮（`0.8.2-android.530` / `versionCode 568`）：仓库改名、iOS 发布到 GitHub
+
+- **仓库改名**：GitHub 仓库从 `mint041017-tech/folia-android` 改为 `mint041017-tech/Folia-port`（与工作区同名）。分支名没改，仍是 `perf/capacitor-9`。GitHub 会对旧地址自动跳转，但不要再有人用旧名字新建仓库，否则跳转会失效。
+- **应用里的项目信息同步**：帮助页的项目链接与仓库名、AI 帮助提示词里的仓库地址、应用内更新检查的仓库名、更新诊断和登录诊断里的接口地址与「新建问题」链接，一共 5 个源文件里的写死地址全部换成新仓库名（`HelpPage.tsx`、`AiHelpPromptModal.tsx`、`appUpdateClient.ts`、`appUpdateDiagnostics.ts`、`loginDiagnosticReport.ts`），另改了 `test/unit/buildIdentity.test.ts` 里的一处。诊断报告里的「构建来源」取自本地 `origin` 地址，所以本地远端也要指向新名字（已改）。
+- **安卓**：这些源码改动对安卓同样生效，但**这一版没有出安卓安装包**。这台 Mac 没有 Java 和安卓 SDK，也没有发布签名的密钥库（`android/keystore.properties` 不存在）；用调试密钥签名的包无法覆盖安装现有的正式版。要出安卓包需要先补齐这两样。
+- **安装包**：`Folia-iOS-0.8.2-android.530-unsigned.ipa`（未签名）。
+- **自检**：`tsc` 无新增报错（仍是既有的 2 处）；`test/unit/appUpdate`、`buildIdentity`、`androidBridgeProxy` 通过。`test/unit/onlineMusic/omniArchitecture.test.ts` 有一项失败，说的是 `src/nativeBridge/api/*` 等本轮没有改动的文件里平台名出现次数超过登记数，是改动前就有的问题。`xcodebuild`（iphoneos，Release，不签名）通过。没有在真机上安装验证。**未做独立子代理审查**（当前会话派不出子代理）。
