@@ -5,14 +5,14 @@
 <div align="center">
 <a href="https://trendshift.io/repositories/71740?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-71740" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/71740" alt="chthollyphile%2Ffolia-major | Trendshift" width="250" height="55"/></a>
 
-# Folia for Android
+# Folia for Android / iOS
 
 Lyrics Reimagined // 辞曲新境
 
 [简体中文](README.md) | English
 
-[![GitHub release](https://img.shields.io/github/v/release/mint041017-tech/folia-android?label=release)](https://github.com/mint041017-tech/folia-android/releases)
-[![GitHub stars](https://img.shields.io/github/stars/mint041017-tech/folia-android?style=social)](https://github.com/mint041017-tech/folia-android/stargazers)
+[![GitHub release](https://img.shields.io/github/v/release/mint041017-tech/Folia-port?label=release)](https://github.com/mint041017-tech/Folia-port/releases)
+[![GitHub stars](https://img.shields.io/github/stars/mint041017-tech/Folia-port?style=social)](https://github.com/mint041017-tech/Folia-port/stargazers)
 [![All Contributors](https://img.shields.io/badge/all_contributors-35-orange.svg?style=flat-square)](CONTRIBUTORS.md)
 
 [User Guide](https://folia-site.cielaniska.top/guide/)
@@ -22,10 +22,10 @@ Lyrics Reimagined // 辞曲新境
 </div>
 
 > [!IMPORTANT]
-> **This repository is an unofficial Android port of Folia and is not affiliated with the upstream author.**
+> **This repository is an unofficial Android / iOS port of Folia and is not affiliated with the upstream author.**
 >
 > - Upstream project: [chthollyphile/folia-major](https://github.com/chthollyphile/folia-major)
-> - This repository is an Android port and maintenance fork of the upstream project, with a Capacitor Android container, platform bridge, background playback, lock-screen media controls, local music, and other Android features.
+> - This repository is an Android and iOS port and maintenance fork of the upstream project: on Android it adds a Capacitor Android container, platform bridge, background playback, lock-screen media controls, local music, and other Android features; on iOS it adds a Capacitor iOS shell with Swift native plugins, matching Android except for YouTube Music and LX Music.
 > - This repository remains licensed under the upstream project's **AGPL-3.0** license. Third-party components and notices are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ## About
@@ -35,7 +35,7 @@ Folia is an online music player built around full-screen, immersive lyrics. It s
 ## Quick download
 
 > [!TIP]
-> - **GitHub**: [Latest Release](https://github.com/mint041017-tech/folia-android/releases)
+> - **GitHub**: [Releases](https://github.com/mint041017-tech/Folia-port/releases) (Android stable builds; iOS ships unsigned as pre-releases)
 
 ## What's new in this fork
 
@@ -61,6 +61,13 @@ Compared to the port base (whycfawa/folia-android 0.8.2-android.522):
 
 - Release builds are signed with this fork's own keystore (30-year validity); later versions install over the old one
 - Version and commit hash are shown on the in-app help page; builds carry an "Unofficial build" tag — please report issues to this repository
+
+**iOS port (new)**
+
+- `folia-ios/` is a Capacitor iOS shell; web assets still come from the root `dist` (single source, no `src/` copy). The Swift FoliaNative plugin is split by capability into cookie/HTTP, lock screen and remote controls, local music import, system capabilities, Qishui audio decryption, and analysis models
+- Background audio, safe-area handling, an iOS shell settings group, and phone rendering defaults are wired up; sources use the same registry as Android, minus YouTube Music and LX Music
+- Beat and stem-separation models work on iOS: mirror downloads and local import, both verified with SHA-256 before use
+- Distribution is an unsigned `.ipa`: `xcodebuild` Release output is packed into `Payload/`; sign it yourself before installing
 
 ## Showcase
 
@@ -167,6 +174,7 @@ Self-hosters can use the [Docker Compose full-stack deployment](deploy/docker/RE
 - **Arch Linux**: Install [folia-major-bin](https://aur.archlinux.org/packages/folia-major-bin) from the AUR.
 - **Flatpak**: A community-maintained third-party Flatpak is available on [Flatpark](https://flatpark.org/apps/top.izuna.foliamajor/).
 - **Android**: Third-party community ports are listed under [Mobile](#mobile) below.
+- **iOS**: Unsigned builds are described under [iOS](#ios-unsigned-builds) below; sign them yourself before installing.
 
 > [!IMPORTANT]
 > If GitHub Releases is slow from mainland China, download from [Quark](https://pan.quark.cn/s/6e4c6fa3bc6f) or [Baidu](https://pan.baidu.com/s/1f0x3g-8PMcNCO-TJ5z1rPw?pwd=flia) instead. These links host stable installers for Windows and Apple silicon only.
@@ -180,6 +188,19 @@ Self-hosters can use the [Docker Compose full-stack deployment](deploy/docker/RE
 
 For Linux packages, the Wayland / Hyprland remote control window, and other desktop details, see [Technical Notes](docs/technical.md) (Chinese).
 
+### iOS (unsigned builds)
+
+The iOS app is a Capacitor shell: `folia-ios/` holds the shell only, the `ios/` project and `cap sync` run in that directory, and the web assets always come from the repository's `dist`. Full steps are in [folia-ios/README.md](folia-ios/README.md).
+
+| Item | Details |
+| --- | --- |
+| Package | `Folia-iOS-<version>-unsigned.ipa` under Releases → Pre-releases. It is unsigned: sign it yourself with AltStore, Sideloadly, or TrollStore before installing. |
+| Requirements | iOS 16 or later |
+| Build environment | Xcode 27 + Node 24 (Capacitor 9): `npm run build:capacitor:ios`, then `cd folia-ios && npm run cap:sync`, then `xcodebuild` in Release for an unsigned build |
+| Sources | Same registry as Android minus YouTube Music and LX Music; NetEase, Kugou, QQ, Bodian, Spotify, Qishui, Apple Music, and FnMusic are included |
+| Working today | Background audio, lock-screen and remote controls, local music import, Qishui encrypted-track decryption, beat and stem-separation models, safe-area handling |
+| Verification | Simulator launch and native methods pass; on-device end-to-end checks (online search playback, lock-screen artwork, file import, Qishui tracks) are still pending |
+
 ### Mobile
 
 | Option | Details |
@@ -187,6 +208,7 @@ For Linux packages, the Wayland / Hyprland remote control window, and other desk
 | **PWA (recommended)** | Deploy the web or self-hosted version, then add it to your home screen from Chrome for Android or iOS Safari to use it as a PWA. |
 | **Community ports (Android)** | [maimai993/folia-sonnet](https://github.com/maimai993/folia-sonnet) · [mint041017-tech/folia-android](https://github.com/mint041017-tech/folia-android) |
 | **Build it yourself (Android)** | If you are comfortable with the tooling, package the web version as an installable APK with Capacitor. See the example repository [chthollyphile/folia-sonnet](https://github.com/chthollyphile/folia-sonnet). |
+| **iOS (this repository)** | Unsigned `.ipa`, see [iOS](#ios-unsigned-builds); sign it yourself before installing. |
 > [!NOTE]
 > Mods are experimental. Node-based mods are not available on mobile. They are off by default; turn them on in **Settings → Mods → Mod system**.
 
