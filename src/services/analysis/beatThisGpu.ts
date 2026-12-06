@@ -65,7 +65,7 @@
 import { noteGpuAnalysisUnit } from './gpuActivity';
 import type { PacedRunStats } from './gpuSlices';
 import { createScheduler, watchFrames, type UnitRequest } from './scheduler';
-import { isCapacitorAndroid } from '../../platform/runtime';
+import { hasNativeAnalysisModelBridge } from '../../platform/runtime';
 import { loadAndroidModelWeights } from './androidModelWeights';
 
 const IDLE_MS = 120_000;
@@ -367,7 +367,7 @@ const start = async (model: GpuModel): Promise<boolean> => {
         ? window.electron?.getHtdemucsGpuWeights
         : window.electron?.getBeatThisGpuWeights && (() => window.electron!.getBeatThisGpuWeights!(model));
     // Android 没有 Electron 主进程：权重由 FoliaAnalysisModels 插件经本地回环读出。
-    const fetchWeights = electronFetch ?? (isCapacitorAndroid()
+    const fetchWeights = electronFetch ?? (hasNativeAnalysisModelBridge()
         ? () => loadAndroidModelWeights(model)
         : null);
     if (typeof fetchWeights !== 'function') {

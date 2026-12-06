@@ -11,6 +11,7 @@
 - `ios/` 已生成并提交进仓库（Capacitor 9：SwiftUI 入口 + SPM，`App.xcodeproj` 部署目标 iOS 16.0）。
 - `FoliaNative` Swift 插件已落地：`ios/App/CapApp-SPM/Sources/CapApp-SPM/` 下按能力拆成 `FoliaNativePlugin`（cookie / http）、`FoliaPlaybackPlugin`（锁屏 / 线控）、`FoliaLocalAudioPlugin`（本地导入）、`FoliaSystemPlugin`（常亮 / 分享 / 另存 / 各类桩）；`WKHTTPCookieStore`（事实源）与 `HTTPCookieStorage` 双向同步。
 - `FoliaQishuiAudio`：`QishuiAudioDecryptor.swift` + `FoliaQishuiAudioPlugin.swift`，汽水加密音频下载解密后以文件地址播放。
+- `FoliaAnalysisModels`：`FoliaAnalysisModelsPlugin.swift`，Beat This! / HTDemucs 权重的下载（镜像 + SHA-256 校验）、本地导入（.bin / .zip）与文件地址，对应安卓的同名插件。
 - 注册点：同目录 `FoliaViewController` 在 `capacitorDidLoad` 里 `registerPluginInstance`；`App/CapacitorView.swift` 用它替代默认控制器。
 - `Info.plist` 已加 `UIBackgroundModes: audio`；`AppDelegate` 启动即激活 `.playback` 音频会话（决策 4）。
 - 已验证：`xcodebuild`（iphonesimulator）编译通过；iPhone 18 Pro 模拟器启动、加载 `dist`、原生方法全部正常响应、8 家音源注册（无 ytm / 洛雪）。

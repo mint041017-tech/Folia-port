@@ -26,3 +26,10 @@ export const isCapacitorAndroid = (): boolean => capacitorGlobal()?.getPlatform?
 
 /** True only inside the iOS Capacitor shell. */
 export const isCapacitorIOS = (): boolean => capacitorGlobal()?.getPlatform?.() === 'ios';
+
+/**
+ * 分析模型（Beat This! / HTDemucs）的原生桥在不在：安卓与 iOS 的原生壳都带 `FoliaAnalysisModels`
+ * 插件，桌面走 Electron 主进程。只给模型权重的门禁用；别的安卓专属能力（原生桥、MediaStore、
+ * 前台服务、模组市场）仍然只认 `isCapacitorAndroid()`。
+ */
+export const hasNativeAnalysisModelBridge = (): boolean => isCapacitorAndroid() || isCapacitorIOS();

@@ -191,7 +191,6 @@ xcrun simctl boot <iPhone 18 Pro> && xcrun simctl install <udid> DerivedData/...
 | 内容压到状态栏和 Home 条底下（安卓的 WebView 本来就在状态栏下面，上游没有任何顶部留白） | 把 WebView 收进窗口安全区；窗口底色黑、状态栏浅色文字 | `FoliaViewController.viewDidLayoutSubviews`（`FoliaNativePlugin.swift`） |
 | 设置里找不到「屏幕常亮」「手机适配」 | 新增「iOS 外壳」分组（两项；方向锁定依赖安卓窗口设置，不列） | `GeneralPage.tsx`、i18n `settingsHeadingIOS`（en / zh-CN / in / vi） |
 | iOS 上显示桌面专属的「Always Show Window Control Buttons」 | 原生壳（安卓 ∪ iOS）不渲染 | `GeneralPage.tsx` |
-| 「屏幕常亮」在 iOS 上不生效：代码只找 `FoliaNative`，iOS 的实现叫 `FoliaSystem` | 两个插件名都认 | `androidKeepScreenOn.ts` |
 | 安卓为手机降档的两个渲染默认值没覆盖 iOS | iOS 同样取 `balanced` 渲染质量、开启纹理压缩 | `lumiereTuningDefaults.ts`、`temperaTuningDefaults.ts` |
 
 **审查后没改（需要维护者定）**
@@ -202,7 +201,7 @@ xcrun simctl boot <iPhone 18 Pro> && xcrun simctl install <udid> DerivedData/...
 **功能完整性（对照安卓逐个门禁核对）**
 
 - 可用：在线平台、本地文件导入、汽水解密、锁屏控制、常亮、分享 / 导出、诊断报告。
-- **iOS 没有**：智能节拍 / 鼓点 / 分轨调音台 / 智能动感——它们依赖模型权重，安卓经 `FoliaAnalysisModels` 插件下载或导入，iOS 没有对应插件，`modelCanRun` 恒为否。这是 iOS 和安卓之间最大的一处功能差。
+- ~~iOS 没有智能节拍 / 鼓点 / 分轨调音台 / 智能动感~~：第三轮时 iOS 没有模型插件；第四轮已补上，见 §8.3。
 - 不适用：模组市场、ColorOS 歌词、应用内更新（APK）、帧率 / 崩溃诊断。
 
 **性能**：模拟器 iPhone 18 Pro 上冷启动约 12 秒到首页可交互，空闲时 App 进程约 300 MB、WebView 内容进程约 430 MB。这是模拟器数字，真机需要重测；本轮没有做 JS 侧的优化，只改了上面的两个渲染默认值。
@@ -210,3 +209,24 @@ xcrun simctl boot <iPhone 18 Pro> && xcrun simctl install <udid> DerivedData/...
 **验证**：`tsc` 无新增报错；`vitest` i18n、常亮、store 契约 116 项通过；`dedicatus` 与上一版相比无新增问题（19 → 19，均为既有）；`xcodebuild`（iphonesimulator）通过；模拟器实拍确认状态栏、Home 条不再压内容。**未做独立子代理审查**（当前会话派不出子代理）。
 
 **手机宽度截图脚本**：`test/manual/iosViewportAudit.mts`。在 `vite preview` 下用 390×844 视口逐页截图，`AUDIT_IOS=1` 时假装在 iOS 壳里（伪造 `webkit.messageHandlers.bridge`，每个原生调用回空结果），可以不装 App 就看 iOS 的门禁效果。运行它需要一个能把 `.mts` 跑起来的 Vite SSR runner，本轮用的是临时脚本，已删除。
+
+### 8.3 第四轮（`0.8.2-android.527` / `versionCode 565`）：分析模型（智能节拍、鼓点、分轨调音台、智能动感）
+
+| 项 | 文件 | 说明 |
+|---|---|---|
+| 模型桥 | `FoliaAnalysisModelsPlugin.swift` | 与安卓 `FoliaAnalysisModels` 同名、同方法：`present` / `url` / `download` / `verify` / `status` / `delete` / `importModels` / `dispose`，进度事件 `downloadProgress`（节流规则与安卓一致）。清单（文件名、字节数、SHA-256、三个镜像）照抄安卓 |
+| 下载 | 同上 `FoliaAnalysisModelDownloader` | 按镜像顺序尝试，每个都校验字节数与 SHA-256，不过就换下一个；权重放 `Application Support/FoliaModels`，不进 iCloud 备份 |
+| 本地导入 | 同上 `FoliaAnalysisModelImporter` | 系统文件选择器多选；单个 `.bin` 或装着若干 `.bin` 的 `.zip`（自己按中央目录读条目，`Compression` 解 raw DEFLATE）；每个条目边解压边算摘要，对不上清单的跳过 |
+| 与安卓的一处不同 | `url` | 安卓经 127.0.0.1 回环服务把权重交给 WebView；iOS 后台会挂起 App 进程，所以直接给 `_capacitor_file_` 地址（`bridge.localURL(fromWebURL:)`），由 WebView 网络进程读文件 |
+| JS 门禁 | `src/platform/runtime.ts`（新增 `hasNativeAnalysisModelBridge`）、`androidModelWeights.ts`、`modelAvailability.ts`、`beatThis.ts`、`beatThisGpu.ts`、`drumHits.ts`、`automix/stems.ts`、`stemMixerAvailability.ts`、`useSmartBeatAvailability.ts`、`buildDiagnosticReport.ts` | 模型桥的门禁从「只在安卓壳」改成「安卓或 iOS 原生壳」。别的安卓专属能力仍只认 `isCapacitorAndroid()` |
+| 设置入口 | `GeneralPage.tsx`、`StoragePage.tsx` | 「iOS 外壳」分组里出现「分析模型」（下载 / 导入 / 校验）；存储页出现模型清理行 |
+
+**更正第三轮的一处说法**：当时写「屏幕常亮在 iOS 上不生效，因为代码只找 `FoliaNative`」，这是错的——iOS 的 `setKeepScreenOn` 本来就登记在 `FoliaNative` 下，一直可用。那处改动已撤回。
+
+**验证**：
+
+- 把插件里不依赖 Capacitor 的部分原样抽出来在 Mac 上编译成命令行程序，用真实模型文件跑：`beat_this` 从第一个镜像下载完成，字节数 41102271、SHA-256 与清单一致；把同一文件分别做成压缩 zip、存储 zip、单个 `.bin` 导入，三种都识别为 `beat_this` 且校验通过；同字节数但内容不对的文件被拒绝，临时目录没有残留。
+- 模拟器实机：应用启动后调用 `FoliaAnalysisModels present`，日志 `[Automix] models on disk at startup: beat_this no, htdemucs no`；把模型放进 App 容器后重启，变为 `beat_this yes`。
+- `tsc` 无新增报错；`vitest` 相关 135 项通过（新增 iOS 平台的桥测试 2 项）；`dedicatus` 与上一版相比无新增问题（19 → 19）；lint 在改动前就有 2 万余条既有问题，本次改动涉及的文件里没有新增；`xcodebuild`（iphonesimulator）通过。**未做独立子代理审查**（当前会话派不出子代理）。
+
+**仍未验证**：这台机器没有 Simulator.app，没法点界面，所以下面几步没有在 iOS 上走过一遍，需要真机或能操作模拟器的人确认：① 在设置里按「下载」，看进度与完成提示；② 用系统文件选择器导入；③ 下载后实际跑一次智能节拍 / 分轨，确认 WebView 能经 `_capacitor_file_` 读到权重并且 WebGPU 能跑（iOS 26 起 WKWebView 才默认开启 WebGPU）。

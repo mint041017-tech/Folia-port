@@ -1,5 +1,5 @@
 import { registerPlugin } from '@capacitor/core';
-import { isCapacitorAndroid } from '../../platform/runtime';
+import { hasNativeAnalysisModelBridge } from '../../platform/runtime';
 
 // src/services/analysis/androidModelWeights.ts
 // Android 上模型权重的读取与下载入口：原生把私有目录里的权重经 127.0.0.1 暴露出来，
@@ -37,11 +37,11 @@ export type AndroidModelDownloadState = {
     total: number;
 };
 
-/** 这个运行时有没有模型桥（不代表权重一定在，present 才是那个答案）。 */
-export const hasAndroidModelBridge = (): boolean => isCapacitorAndroid();
+/** 这个运行时有没有模型桥（不代表权重一定在，present 才是那个答案）。安卓与 iOS 原生壳都有。 */
+export const hasAndroidModelBridge = (): boolean => hasNativeAnalysisModelBridge();
 
 export const importAndroidModels = async (): Promise<{ imported: string[]; failed: string[]; canceled: boolean }> => {
-    if (!isCapacitorAndroid()) return { imported: [], failed: [], canceled: true };
+    if (!hasAndroidModelBridge()) return { imported: [], failed: [], canceled: true };
     try {
         const answer = await FoliaAnalysisModels.importModels();
         return {
@@ -56,7 +56,7 @@ export const importAndroidModels = async (): Promise<{ imported: string[]; faile
 };
 
 export const readAndroidModelDownloadStatus = async (): Promise<Record<string, AndroidModelDownloadState> | null> => {
-    if (!isCapacitorAndroid()) return null;
+    if (!hasAndroidModelBridge()) return null;
     try {
         const answer = await FoliaAnalysisModels.status();
         const result: Record<string, AndroidModelDownloadState> = {};
@@ -77,7 +77,7 @@ export const readAndroidModelDownloadStatus = async (): Promise<Record<string, A
 };
 
 export const downloadAndroidModel = async (model: AndroidModelName, force = false): Promise<boolean> => {
-    if (!isCapacitorAndroid()) return false;
+    if (!hasAndroidModelBridge()) return false;
     try {
         const answer = await FoliaAnalysisModels.download({ model, force });
         return answer?.downloaded === true;
@@ -92,7 +92,7 @@ export const verifyAndroidModel = async (model: AndroidModelName): Promise<{
     valid: boolean;
     bytes: number;
 } | null> => {
-    if (!isCapacitorAndroid()) return null;
+    if (!hasAndroidModelBridge()) return null;
     try {
         const answer = await FoliaAnalysisModels.verify({ model });
         return {
@@ -108,7 +108,7 @@ export const verifyAndroidModel = async (model: AndroidModelName): Promise<{
 
 /** 订阅下载进度；返回取消函数。 */
 export const deleteAndroidModel = async (model: AndroidModelName): Promise<boolean> => {
-    if (!isCapacitorAndroid()) return false;
+    if (!hasAndroidModelBridge()) return false;
     try {
         const answer = await FoliaAnalysisModels.delete({ model });
         return answer?.deleted === true;
@@ -121,7 +121,7 @@ export const deleteAndroidModel = async (model: AndroidModelName): Promise<boole
 export const onAndroidModelProgress = (
     listener: (progress: AndroidModelProgress) => void,
 ): (() => void) => {
-    if (!isCapacitorAndroid()) return () => undefined;
+    if (!hasAndroidModelBridge()) return () => undefined;
     let handle: { remove: () => Promise<void> } | null = null;
     void FoliaAnalysisModels.addListener('downloadProgress', listener).then((created) => {
         handle = created;
@@ -138,7 +138,7 @@ export const readAndroidModelsPresent = async (): Promise<{
     htdemucs: boolean;
     htdemucs_gpu: boolean;
 } | null> => {
-    if (!isCapacitorAndroid()) return null;
+    if (!hasAndroidModelBridge()) return null;
     try {
         const answer = await FoliaAnalysisModels.present();
         return {
@@ -173,7 +173,7 @@ const unpackPackedWeights = (file: Uint8Array): { weights: Uint8Array<ArrayBuffe
 export const loadAndroidModelWeights = async (
     model: AndroidModelName,
 ): Promise<{ weights: Uint8Array<ArrayBuffer>; manifest: unknown } | null> => {
-    if (!isCapacitorAndroid()) return null;
+    if (!hasAndroidModelBridge()) return null;
     try {
         const { url } = await FoliaAnalysisModels.url({ model });
         if (!url) return null;

@@ -40,11 +40,9 @@ export const writeStoredKeepScreenOn = (enabled: boolean): void => {
 
 const getNativePlugin = (): KeepScreenOnPlugin | null => {
     if (typeof window === 'undefined') return null;
-    const plugins = (window as unknown as {
-        Capacitor?: { Plugins?: { FoliaNative?: KeepScreenOnPlugin; FoliaSystem?: KeepScreenOnPlugin } };
-    }).Capacitor?.Plugins;
-    // 安卓的窗口标志在 FoliaNative 里；iOS 外壳把它放在 FoliaSystem（isIdleTimerDisabled），两个都认。
-    return plugins?.FoliaNative ?? plugins?.FoliaSystem ?? null;
+    return (window as unknown as {
+        Capacitor?: { Plugins?: { FoliaNative?: KeepScreenOnPlugin } };
+    }).Capacitor?.Plugins?.FoliaNative ?? null;
 };
 
 const getWakeLockRequest = (): WakeLockRequest | null => {

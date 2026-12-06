@@ -199,6 +199,7 @@ const GeneralPage: React.FC = () => {
                     <Row option={O.androidPhoneFit} hint={t('options.phoneFitDesc')}>
                         <Toggle checked={phoneFitEnabled} onChange={setPhoneFitEnabled} />
                     </Row>
+                    <AnalysisModelsGroup />
                 </Group>
             )}
             {(isElectron || IS_ANDROID_WEBVIEW) && (

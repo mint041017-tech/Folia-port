@@ -13,7 +13,7 @@ import { probeBeatThisGpu, readBeatThisGpuDiagnostics } from '../services/analys
 import { readBeatFxSourceDiagnostics } from '../services/beatFx/beatFxSource';
 import { readBeatFxWanted } from '../services/beatFx/beatFxWanted';
 import { readDrumHitsDiagnostics } from '../services/analysis/drumHits';
-import { isCapacitorAndroid } from '../platform/runtime';
+import { hasNativeAnalysisModelBridge } from '../platform/runtime';
 import {
     readAndroidDisplayFrameRateInfo,
     readAndroidDisplayFrameRateJournal,
@@ -248,7 +248,7 @@ const readSmartBeatLines = async (): Promise<string[]> => {
         : '(none)';
     return [
         '  setting: ' + (setting.length > 220 ? setting.slice(0, 220) + '…' : setting),
-        '  bridge: ' + (isCapacitorAndroid() ? 'android-native' : (typeof window.electron?.runBeatThis === 'function' ? 'electron' : 'none')),
+        '  bridge: ' + (hasNativeAnalysisModelBridge() ? 'android-native' : (typeof window.electron?.runBeatThis === 'function' ? 'electron' : 'none')),
         '  models: beat_this=' + (models.beat_this ? 'yes' : 'no')
             + ' htdemucs=' + (models.htdemucs ? 'yes' : 'no')
             + ' htdemucs_gpu=' + (models.htdemucs_gpu ? 'yes' : 'no'),

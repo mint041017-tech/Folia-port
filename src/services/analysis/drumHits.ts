@@ -13,7 +13,7 @@ import { runTrackStems, stemTrackWanted, type StemTask } from './trackStemRun';
 import { dropStemDrums, setStemDrumsKeptListener } from './stemRange';
 import { HTDEMUCS_GPU_SEGMENT, gpuStemsOnScreenUsable } from './beatThisGpu';
 import { modelCanRun } from './modelAvailability';
-import { isCapacitorAndroid } from '../../platform/runtime';
+import { hasNativeAnalysisModelBridge } from '../../platform/runtime';
 
 // src/services/analysis/drumHits.ts
 // A whole track's drum hits, read off htdemucs' drum stem (drumStem.ts, the renderer's GPU) and kept:
@@ -65,7 +65,7 @@ export const DRUM_HITS_TASK = 'drum hits';
  */
 export const canRunDrumStem = (): boolean =>
     typeof window !== 'undefined'
-    && (typeof window.electron?.getHtdemucsGpuWeights === 'function' || isCapacitorAndroid())
+    && (typeof window.electron?.getHtdemucsGpuWeights === 'function' || hasNativeAnalysisModelBridge())
     && typeof navigator !== 'undefined' && 'gpu' in navigator
     && modelCanRun('htdemucs_gpu')
     && gpuStemsOnScreenUsable();

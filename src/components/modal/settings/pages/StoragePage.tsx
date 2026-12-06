@@ -14,6 +14,7 @@ import ConfigTransferRows from './storage/ConfigTransferRows';
 import FolderWatchGroup from './storage/FolderWatchGroup';
 import AnalysisModelsStorageGroup from './AnalysisModelsStorageGroup';
 import { IS_ANDROID_WEBVIEW } from '../../../../utils/platform';
+import { isCapacitorIOS } from '../../../../platform/runtime';
 import SongNotesTransferRows from './storage/SongNotesTransferRows';
 import { BACKUP, CACHE_ROWS, CACHES, MEDIA, O } from './storage/options';
 
@@ -100,7 +101,8 @@ const StoragePage: React.FC = () => {
                 </Row>
             </Group>
 
-            {IS_ANDROID_WEBVIEW && <AnalysisModelsStorageGroup />}
+            {/* 分析模型的桥在安卓和 iOS 原生壳里都有，两个平台的清理入口相同。 */}
+            {(IS_ANDROID_WEBVIEW || isCapacitorIOS()) && <AnalysisModelsStorageGroup />}
 
             <Group
                 def={CACHES}

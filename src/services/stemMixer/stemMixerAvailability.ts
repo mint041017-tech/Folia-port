@@ -1,6 +1,6 @@
 import { gpuStemsOnScreenUsable, gpuStemsUsable } from '../analysis/beatThisGpu';
 import { modelCanRun } from '../analysis/modelAvailability';
-import { isCapacitorAndroid } from '../../platform/runtime';
+import { hasNativeAnalysisModelBridge } from '../../platform/runtime';
 import type { StemMixerBlock } from '../../stores/useStemMixerStore';
 
 // src/services/stemMixer/stemMixerAvailability.ts
@@ -10,7 +10,7 @@ import type { StemMixerBlock } from '../../stores/useStemMixerStore';
 // （androidModelWeights.ts，与 beatThisGpu.ts / stems.ts / drumHits.ts 同一条桥）。
 
 const hasWeightBridge = (): boolean => typeof window !== 'undefined'
-    && (typeof window.electron?.getHtdemucsGpuWeights === 'function' || isCapacitorAndroid());
+    && (typeof window.electron?.getHtdemucsGpuWeights === 'function' || hasNativeAnalysisModelBridge());
 
 /** 这台机器的 GPU 分不了，或本次会话里屏上分离太慢（beatThisGpu.ts）；能用时为 null。 */
 export const stemMixerDeviceBlock = (): StemMixerBlock | null => {

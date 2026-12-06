@@ -27,6 +27,22 @@ describe('isCapacitorAndroid / isCapacitorIOS', () => {
         expect(isCapacitorIOS()).toBe(true);
     });
 
+    it('has the analysis model bridge in both native shells and nowhere else', async () => {
+        const { hasNativeAnalysisModelBridge } = await import('@/platform/runtime');
+
+        setCapacitor({ getPlatform: () => 'android', isNativePlatform: () => true });
+        expect(hasNativeAnalysisModelBridge()).toBe(true);
+
+        setCapacitor({ getPlatform: () => 'ios', isNativePlatform: () => true });
+        expect(hasNativeAnalysisModelBridge()).toBe(true);
+
+        setCapacitor({ getPlatform: () => 'web', isNativePlatform: () => false });
+        expect(hasNativeAnalysisModelBridge()).toBe(false);
+
+        setCapacitor(undefined);
+        expect(hasNativeAnalysisModelBridge()).toBe(false);
+    });
+
     it('does not mistake the iOS shell for Android when only isNativePlatform() is available', async () => {
         const { isCapacitorAndroid, isCapacitorIOS } = await import('@/platform/runtime');
 

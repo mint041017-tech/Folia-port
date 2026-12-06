@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { probeBeatThisGpu } from '../services/analysis/beatThisGpu';
-import { isCapacitorAndroid } from '../platform/runtime';
+import { hasNativeAnalysisModelBridge } from '../platform/runtime';
 import type { SmartBeatMode } from '../types';
 
 // src/hooks/useSmartBeatAvailability.ts
@@ -15,7 +15,7 @@ import type { SmartBeatMode } from '../types';
 
 export type SmartBeatAvailability = 'ready' | 'desktopOnly' | 'noGpu';
 
-const hasBeatThisBridge = () => isCapacitorAndroid()
+const hasBeatThisBridge = () => hasNativeAnalysisModelBridge()
     || (typeof window !== 'undefined' && typeof window.electron?.getBeatThisGpuWeights === 'function');
 
 /**
