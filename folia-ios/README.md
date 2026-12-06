@@ -51,3 +51,20 @@ cd ios/App && xcodebuild -project App.xcodeproj -scheme App -sdk iphonesimulator
 ## 为什么 `cap:*` 脚本只在这里
 
 `cap add ios` / `cap sync ios` 会生成并写入 iOS 工程目录。放在工程根目录（`folia-android`）下会把它和 `android/` 混在同一层，而 iOS 工程必须在 macOS 上生成、且不应和安卓构建互相干扰。所以根 `package.json` 只保留 `build:capacitor:ios`（只产 web 包，跨平台可跑）。
+
+## 应用图标
+
+`Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png` 是用安卓的 `android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png` 生成的：纯黑底，标志按安卓自适应图标的显示比例放大（108dp 画布只露出中间 72dp，即 1.5 倍）居中。安卓图标改了之后要重新生成这张图（1024×1024，不能带透明通道），iOS 才会和安卓保持一致。
+
+## 未签名安装包
+
+```bash
+npm run build:capacitor:ios          # 仓库根目录
+cd folia-ios && npx cap sync ios
+cd ios/App && xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
+  -destination 'generic/platform=iOS' -derivedDataPath ../DerivedData \
+  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO "CODE_SIGN_IDENTITY=" build
+# 产物在 ios/DerivedData/Build/Products/Release-iphoneos/App.app；放进 Payload/ 目录压缩成 .ipa 即可
+```
+
+这样得到的是没有签名的包，需要用 AltStore、Sideloadly、TrollStore 等工具自行签名后才能安装。

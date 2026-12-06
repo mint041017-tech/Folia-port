@@ -1,3 +1,4 @@
+
 # iOS 移植交接报告（Windows 侧已完成部分）
 
 日期：2026-12-05　适用仓库：`C:\Users\Administrator\Desktop\Folia-port\folia-android`（本文件与 `IOS_PORT_PLAN.md`、`folia-ios/` 都在这个仓库里，随分支一起提交）　分支：`perf/capacitor-9`
@@ -259,3 +260,10 @@ xcrun simctl boot <iPhone 18 Pro> && xcrun simctl install <udid> DerivedData/...
 **工具**：`test/manual/iosPerfProfile.mts`（测量脚本）和 `test/manual/runManualScript.mjs`（跑 `.mts` 手动脚本的加载器，`iosViewportAudit.mts` 也能用它跑，不再需要临时 runner）。运行：先 `npm run build:capacitor:ios` 和 `npx vite preview --port 4173`，再 `node test/manual/runManualScript.mjs iosPerfProfile`；环境变量 `FOLIA_SUITE=grid` 换首页界面，`FOLIA_PHONE_FIT=1` 开手机适配，`FOLIA_LABEL` 给这次运行起名。
 
 **自检**：`tsc` 无新增报错（仍是既有的 2 处）；两个新文件 lint 通过。产品代码没有改动，这版没有重新编译 iOS 工程。**未做独立子代理审查**（当前会话派不出子代理）。
+
+### 8.5 第六轮（`0.8.2-android.529` / `versionCode 567`）：应用图标、未签名安装包
+
+- **图标**：iOS 工程一直是 Capacitor 的默认图标。现在换成和安卓一样的黑底白色标志，由安卓的前景图生成，做法记在 `folia-ios/README.md`「应用图标」。
+- **安装包**：新增未签名真机 Release 包的构建步骤（`folia-ios/README.md`「未签名安装包」）。产物 `Folia-iOS-0.8.2-android.529-unsigned.ipa`（约 14.3 MB）在仓库根的 `dist-ios/`，这个目录不进版本库。
+- 启动图（`Splash.imageset`）还是 Capacitor 的默认图，没有换。
+- **自检**：`xcodebuild`（iphoneos，Release，不签名）通过；包内版本 `0.8.2`（567），抽出的编译后图标与安卓一致。没有在真机上安装验证。**未做独立子代理审查**（当前会话派不出子代理）。
